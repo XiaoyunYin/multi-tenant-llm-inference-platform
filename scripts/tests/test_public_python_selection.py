@@ -2,6 +2,7 @@
 
 import ast
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -16,6 +17,12 @@ SPEC = importlib.util.spec_from_file_location(
 )
 RUNNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
+
+PUBLIC_CATALOG_OMISSIONS = {
+    "python/tests/test_inf037b_4e_inputs.py",
+    "python/tests/test_inf037b_capture_inventory.py",
+    "python/tests/test_inf037b_gate_a.py",
+}
 
 
 class PublicSelectionTest(unittest.TestCase):
@@ -54,6 +61,19 @@ class PublicSelectionTest(unittest.TestCase):
         )
         self.assertEqual(set(RUNNER.PRIVATE_MODULE_REASONS), RUNNER.PRIVATE_MODULES)
         root = Path(__file__).resolve().parents[2]
+        policy = root / "scripts/public_snapshot/allowlist.json"
+        catalog_paths = {
+            f"python/tests/{identity.split('.')[0]}.py"
+            for identity in RUNNER.PRIVATE_CASES
+        }
+        if policy.is_file():
+            excluded = set(json.loads(policy.read_bytes())["exclude_files"])
+            self.assertEqual(catalog_paths & excluded, PUBLIC_CATALOG_OMISSIONS)
+        else:
+            self.assertEqual(
+                {path for path in catalog_paths if not (root / path).is_file()},
+                PUBLIC_CATALOG_OMISSIONS,
+            )
         for identity, reason in RUNNER.PRIVATE_CASES.items():
             self.assertTrue(reason)
             parts = identity.split(".")
@@ -62,7 +82,10 @@ class PublicSelectionTest(unittest.TestCase):
                 continue
             self.assertEqual(len(parts), 3, identity)
             module, owner, method = parts
-            tree = ast.parse((root / "python/tests" / (module + ".py")).read_bytes())
+            path = f"python/tests/{module}.py"
+            if not policy.is_file() and path in PUBLIC_CATALOG_OMISSIONS:
+                continue
+            tree = ast.parse((root / path).read_bytes())
             classes = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
             self.assertIn(owner, classes, identity)
             self.assertIn(
@@ -206,7 +229,7 @@ class PublicSelectionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "failed_or_15_minute_checks_job"):
                 verify(reports, jobs, {"elapsed_s": elapsed, "exit_code": status})
 
-    def test_readme_sentences_derive_from_actual_selector(self):
+    def test_current_readme_links_ci_and_legacy_counts_derive_from_selector(self):
         root = Path(__file__).resolve().parents[2]
         sys.path.insert(0, str(root / "python/tests"))
         modules = sorted(
@@ -226,7 +249,48 @@ class PublicSelectionTest(unittest.TestCase):
         # In the exported tree the rendered README replaces the private template.
         readme = template if template.exists() else root / "README.md"
         text = readme.read_text(encoding="utf-8")
-        self.assertEqual(RUNNER.update_readme(text, report), text)
+        self.assertEqual(
+            text.count(
+                "| CI | Go and Python checks, frozen evidence validation and CPU "
+                "integration fixtures. | [Workflow](.github/workflows/ci.yml) |"
+            ),
+            1,
+        )
+        workflow = (
+            root / "scripts/public_snapshot/ci.public.yml"
+            if template.exists()
+            else root / ".github/workflows/ci.yml"
+        )
+        self.assertIn(
+            "./scripts/check-public.ps1 -ChecksOnly",
+            workflow.read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "./scripts/check-public.ps1 -PythonTestsOnly",
+            workflow.read_text(encoding="utf-8"),
+        )
+        original = "\n".join(
+            RUNNER.omission_sentences(
+                {
+                    "private_record_modules_excluded": [],
+                    "private_record_cases_excluded": [],
+                }
+            )
+        )
+        updated = RUNNER.update_readme(original, report)
+        self.assertIn(
+            f"{len(RUNNER.PRIVATE_MODULES)} private-record-dependent Python modules,",
+            updated,
+        )
+        self.assertIn(
+            f"and {len(omitted)} exact private-record-dependent case exclusions",
+            updated,
+        )
+        self.assertEqual(RUNNER.update_readme(updated, report), updated)
+        with self.assertRaisesRegex(
+            ValueError, "public_readme:omission_sentence_location"
+        ):
+            RUNNER.update_readme(text, report)
 
 
 if __name__ == "__main__":

@@ -4,8 +4,8 @@ import copy
 import unittest
 from unittest.mock import Mock
 
-import test_inf037b_eks_cluster as fixture
 import test_inf037b_eks_placement as placement_fixture
+from inf037b_cluster_test_fixture import ClusterFixture
 
 from inference_platform.inf037b_archive import encode, strict_json
 from inference_platform.inf037b_eks_cluster import (
@@ -17,7 +17,7 @@ from inference_platform.inf037b_eks_cluster import (
 
 class ClusterCheckTests(unittest.TestCase):
     def setUp(self):
-        self.c = fixture.ClusterTests(methodName="runTest")
+        self.c = ClusterFixture(methodName="runTest")
         self.c.setUp()
         self.addCleanup(self.c.doCleanups)
 

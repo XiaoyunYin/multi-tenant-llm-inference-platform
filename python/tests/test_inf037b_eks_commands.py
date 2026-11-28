@@ -18,7 +18,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from test_inf037b_capture_inventory import SnapshotStore
+from inf037b_capture_test_fixture import SnapshotStore
 
 from inference_platform.inf037b_archive import IntegrityError, encode, sha, strict_json
 from inference_platform.inf037b_capture_inventory import source_inventory, wire_files

@@ -18,7 +18,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import test_inf037b_capture_inventory as owner_tests
+from inf037b_capture_test_fixture import CaptureFixture
 from test_inf037b_eks_commands import shell
 
 from inference_platform import inf037b_native as native
@@ -30,7 +30,7 @@ from inference_platform.package_a_workload import test_tls_command
 
 
 def component_owner(case):
-    fixture = owner_tests.InventoryTests(methodName="runTest")
+    fixture = CaptureFixture(methodName="runTest")
     case.addCleanup(fixture.doCleanups)
     owner = fixture.worker_owner()
     owner.attempt = "setup"

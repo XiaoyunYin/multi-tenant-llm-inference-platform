@@ -27,7 +27,6 @@ from inference_platform.r1_cloud_operator import Operator, windows_command_line_
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from gate_a_operator_rehearsal import render_gate_a_user_data  # noqa: E402
 from package_a_host import validate_gate_a_s3_get_url  # noqa: E402
 
 from inference_platform.package_a_cloud import HOST_TIMER_S  # noqa: E402
@@ -159,6 +158,8 @@ class GateAOperatorTests(unittest.TestCase):
         self.assertIn(("ec2", "detach-volume"), ports.events)
 
     def test_gate_a_user_data_renderer_matches_templatefile_inputs_per_role(self):
+        from gate_a_operator_rehearsal import render_gate_a_user_data
+
         receiver = render_gate_a_user_data("receiver", "vol-0123456789abcdef0")
         sender = render_gate_a_user_data("sender", "")
 

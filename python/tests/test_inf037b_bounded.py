@@ -6,7 +6,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-import test_inf037b_capture_inventory as inventory_tests
+from inf037b_capture_test_fixture import CaptureFixture
 
 from inference_platform.inf037b_archive import IntegrityError, encode
 from inference_platform.inf037b_bounded import bounded_json, diagnostic_process
@@ -15,7 +15,7 @@ from inference_platform.inf037b_row5 import BoundedRBACHTTP
 
 class BoundedTests(unittest.TestCase):
     def owner(self):
-        fixture = inventory_tests.InventoryTests(methodName="runTest")
+        fixture = CaptureFixture(methodName="runTest")
         self.addCleanup(fixture.doCleanups)
         owner = fixture.worker_owner()
         owner.binding["capture_budgets"] = {

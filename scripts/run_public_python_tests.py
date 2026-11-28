@@ -27,7 +27,15 @@ PRIVATE_CASES = {
     "test_r1.ManifestTests": "setUpClass requires private 3d3c36a preregistration history",
     "test_r1_cloud.CloudTests.test_host_spec_artifact_checks_identical_registered_bytes_without_git": "reads private 3d3c36a preregistration blob",
     "test_r1_fixture_target.FixtureTargetTests.test_committed_packet_window_schema_and_demonstrated_wall_rate": "reads omitted private Round87 measurement receipts",
+    "test_package_a_cpu_validation.RouteTests.test_required_case_discovery_is_committed_and_complete": "Discovers the complete private CPU host test manifest, including modules outside this projection.",
 }
+
+# These tests load tools intentionally left out of the public checkout.
+PROJECTION_OMISSIONS = {
+    "test_package_a_gate_a_operator.GateAOperatorTests.test_gate_a_user_data_renderer_matches_templatefile_inputs_per_role": "Imports the omitted private Gate A operator rehearsal.",
+    "test_package_a_round237.Round237Tests.test_r320_sampler_persists_peak_every_ten_seconds": "Loads the omitted private archive sizing tool.",
+}
+PRIVATE_CASES.update(PROJECTION_OMISSIONS)
 
 
 # Exact private-record joins only. Portable siblings and the full private suite
