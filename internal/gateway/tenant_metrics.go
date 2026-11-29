@@ -70,15 +70,20 @@ func (c tenantCounters) record(alias, outcome string, terminal requestTerminal) 
 }
 
 func (c tenantCounters) write(out io.Writer) {
-	fmt.Fprint(out, "# HELP inference_gateway_requests_by_tenant_total Finished chat handler attempts by configured tenant or the unknown bucket.\n# TYPE inference_gateway_requests_by_tenant_total counter\n")
-	fmt.Fprint(out, "# HELP inference_gateway_admission_by_tenant_total Admission outcomes for finished chat handler attempts.\n# TYPE inference_gateway_admission_by_tenant_total counter\n")
-	fmt.Fprint(out, "# HELP inference_gateway_rejections_by_tenant_total Gateway rejections by configured tenant and bounded error code.\n# TYPE inference_gateway_rejections_by_tenant_total counter\n")
+	writeMetricHeader(out, "inference_gateway_requests_by_tenant_total", "counter", "Finished chat handler attempts by configured tenant or the unknown bucket.")
+	for _, alias := range c.aliases {
+		fmt.Fprintf(out, "inference_gateway_requests_by_tenant_total{tenant=%q} %d\n", alias, c.byAlias[alias].requests.Load())
+	}
+	writeMetricHeader(out, "inference_gateway_admission_by_tenant_total", "counter", "Admission outcomes for finished chat handler attempts.")
 	for _, alias := range c.aliases {
 		bucket := c.byAlias[alias]
-		fmt.Fprintf(out, "inference_gateway_requests_by_tenant_total{tenant=%q} %d\n", alias, bucket.requests.Load())
 		for i, outcome := range admissionMetricOutcomes {
 			fmt.Fprintf(out, "inference_gateway_admission_by_tenant_total{tenant=%q,outcome=%q} %d\n", alias, outcome, bucket.admission[i].Load())
 		}
+	}
+	writeMetricHeader(out, "inference_gateway_rejections_by_tenant_total", "counter", "Gateway rejections by configured tenant and bounded error code.")
+	for _, alias := range c.aliases {
+		bucket := c.byAlias[alias]
 		for i, code := range rejectionMetricCodes {
 			fmt.Fprintf(out, "inference_gateway_rejections_by_tenant_total{tenant=%q,code=%q} %d\n", alias, code, bucket.reject[i].Load())
 		}

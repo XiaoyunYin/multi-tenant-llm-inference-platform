@@ -1,0 +1,46 @@
+name: kind-deploy-rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Full Git commit SHA of the prior gateway version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.26.6"
+          check-latest: false
+          cache: false
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: "0.9.5"
+          python-version: "3.12.7"
+          enable-cache: false
+      - name: Install, smoke, and verify rollback on kind
+        env:
+          BASELINE: ${{ inputs.baseline }}
+          CANDIDATE: ${{ github.sha }}
+        run: |
+          uv run --project python --locked python scripts/kind_deploy.py \
+            --baseline "$BASELINE" --candidate "$CANDIDATE" --output kind-receipts
+      - name: Keep the step, metrics, and trace receipts
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: kind-deploy-receipts
+          path: kind-receipts/
+          retention-days: 14

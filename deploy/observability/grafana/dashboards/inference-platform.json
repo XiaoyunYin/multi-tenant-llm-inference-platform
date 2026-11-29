@@ -719,6 +719,91 @@
       ],
       "title": "KEDA scaler active",
       "type": "timeseries"
+    },
+    {
+      "id": 106,
+      "title": "Gateway latency and SLO attainment",
+      "type": "timeseries",
+      "description": "Gateway handler entry to first nonempty content flush and terminal event. p95 lines include completed streams. Attainment uses all terminal chat attempts, including rejections and cancellations.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests meeting both SLOs"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(inference_gateway_first_content_seconds_bucket{outcome=\"completed\"}[$__rate_interval])))",
+          "legendFormat": "First content p95",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(inference_gateway_request_duration_seconds_bucket{outcome=\"completed\"}[$__rate_interval])))",
+          "legendFormat": "Terminal duration p95",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(inference_gateway_request_slo_met_total[$__rate_interval])) / sum(rate(inference_gateway_request_duration_seconds_count[$__rate_interval]))",
+          "legendFormat": "Requests meeting both SLOs",
+          "refId": "C"
+        }
+      ]
     }
   ],
   "refresh": "1s",

@@ -248,6 +248,7 @@ func New(config Config, registry *Registry, client *http.Client, logger *slog.Lo
 		return nil, errors.New("tenant registry is required")
 	}
 	gateway.metrics.tenantCounters = newTenantCounters(gateway.tenants)
+	gateway.metrics.latency = newRequestLatencies(gateway.metrics.tenantCounters.aliases)
 	if gateway.admission == nil {
 		return nil, errors.New("admission coordinator is required")
 	}
@@ -461,6 +462,7 @@ func admissionUnavailableTerminal() requestTerminal {
 }
 
 func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Request) {
+	timing := requestTiming{started: time.Now()}
 	// Do not trust client trace context at the public edge. Start a fresh root
 	// server span so the response header, logs, and downstream traceparent are
 	// owned by this gateway rather than chosen by an unauthenticated caller.
@@ -479,6 +481,8 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 	var upstreamHTTPStatus, upstreamErrorCode int
 	var upstreamErrorType, upstreamErrorShape string
 	defer func() {
+		timing.finish()
+		g.metrics.latency.record(tenantID, terminal.cause, selection.Policy, timing)
 		span.SetAttributes(
 			attribute.String("inference.tenant.id", tenantID),
 			attribute.String("inference.backend.id", terminal.backendID),
@@ -729,6 +733,7 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 	g.metrics.requests.Add(1)
 	g.metrics.active.Add(1)
 	defer func() {
+		timing.finish()
 		cancelTimeout()
 		cancelCause(nil)
 		if errors.Is(context.Cause(ctx), errGatewayShutdown) {
@@ -867,7 +872,10 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 		g.handlePrecommitReadError(response, request, ctx, requestID, backend.ID, err, &terminal)
 		return
 	}
-	defer upstreamResponse.Body.Close()
+	defer func() {
+		timing.finish()
+		upstreamResponse.Body.Close()
+	}()
 	upstreamHTTPStatus = upstreamResponse.StatusCode
 	if upstreamResponse.StatusCode != http.StatusOK {
 		// The first-item deadline also bounds a trickling upstream error body.
@@ -902,6 +910,7 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 	readerCtx, stopReader := context.WithCancel(ctx)
 	events := streamEvents(readerCtx, upstreamResponse.Body, g.config.MaxEventBytes)
 	defer func() {
+		timing.finish()
 		stopReader()
 		upstreamResponse.Body.Close()
 		for range events {
@@ -943,7 +952,7 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 	terminal.committed = true
 	finished := firstValidated.kind == eventFinish
 	usageSeen := false
-	if err := g.writeValidated(response, firstValidated); err != nil {
+	if err := g.writeValidated(response, firstValidated, &timing); err != nil {
 		g.handleWriteError(request, backend.ID, &terminal)
 		return
 	}
@@ -1001,7 +1010,7 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 			}
 			usageSeen = true
 		}
-		if err := g.writeValidated(response, validated); err != nil {
+		if err := g.writeValidated(response, validated, &timing); err != nil {
 			g.handleWriteError(request, backend.ID, &terminal)
 			return
 		}
@@ -1263,10 +1272,13 @@ func (g *Gateway) writeSSE(response http.ResponseWriter, payload []byte) error {
 	return g.writeRaw(response, append(append([]byte("data: "), payload...), []byte("\n\n")...))
 }
 
-func (g *Gateway) writeValidated(response http.ResponseWriter, event validatedEvent) error {
-	for _, payload := range event.payloads {
+func (g *Gateway) writeValidated(response http.ResponseWriter, event validatedEvent, timing *requestTiming) error {
+	for i, payload := range event.payloads {
 		if err := g.writeSSE(response, payload); err != nil {
 			return err
+		}
+		if i == 0 && event.firstPayloadHasContent && timing.firstContent.IsZero() {
+			timing.firstContent = time.Now()
 		}
 	}
 	return nil
@@ -1415,8 +1427,9 @@ func awaitEvent(ctx context.Context, events <-chan streamEvent, timeout time.Dur
 }
 
 type validatedEvent struct {
-	kind     eventKind
-	payloads [][]byte
+	kind                   eventKind
+	payloads               [][]byte
+	firstPayloadHasContent bool
 }
 
 func clientChunkEnvelope(upstream map[string]any, requestID, model string) map[string]any {
@@ -1513,6 +1526,7 @@ func validateEvent(data []byte, requestID, model string) (validatedEvent, error)
 		return validatedEvent{}, err
 	}
 	client := clientChunkEnvelope(value, requestID, model)
+	content, _ := canonicalDelta["content"].(string)
 	if envelope.Choices[0].FinishReason != nil {
 		if *envelope.Choices[0].FinishReason != "stop" && *envelope.Choices[0].FinishReason != "length" {
 			return validatedEvent{}, errors.New("invalid finish chunk")
@@ -1522,7 +1536,7 @@ func validateEvent(data []byte, requestID, model string) (validatedEvent, error)
 		if role, exists := canonicalDelta["role"]; exists {
 			forwardDelta["role"] = role
 		}
-		if content, exists := canonicalDelta["content"]; exists && content != "" {
+		if content != "" {
 			forwardDelta["content"] = content
 		}
 		if len(forwardDelta) > 0 {
@@ -1547,7 +1561,7 @@ func validateEvent(data []byte, requestID, model string) (validatedEvent, error)
 			return validatedEvent{}, err
 		}
 		payloads = append(payloads, payload)
-		return validatedEvent{kind: eventFinish, payloads: payloads}, nil
+		return validatedEvent{kind: eventFinish, payloads: payloads, firstPayloadHasContent: content != ""}, nil
 	}
 	client["choices"] = []any{map[string]any{
 		"index":         envelope.Choices[0].Index,
@@ -1555,5 +1569,5 @@ func validateEvent(data []byte, requestID, model string) (validatedEvent, error)
 		"finish_reason": nil,
 	}}
 	payload, err := json.Marshal(client)
-	return validatedEvent{kind: eventChunk, payloads: [][]byte{payload}}, err
+	return validatedEvent{kind: eventChunk, payloads: [][]byte{payload}, firstPayloadHasContent: content != ""}, err
 }
