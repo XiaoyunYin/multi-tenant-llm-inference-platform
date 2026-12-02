@@ -1,0 +1,86 @@
+{
+  "baseline": "3da6df698221b4e3ac3d9f37aa0ca5f82ac150cd",
+  "candidate": "14593e63cffe1f7ddccecbf0b731a77f91839aef",
+  "completed_streams": 2,
+  "images": {
+    "baseline": {
+      "commit": "3da6df698221b4e3ac3d9f37aa0ca5f82ac150cd",
+      "config_digest": "sha256:18595ae48a2d113ff8d1202bae8e706d107957a1ee2a848d60a3f7a43cb83b9e",
+      "platform_digest": "sha256:239032b6924ba3be827de66390a59a79ae797cf85cc0ac4edddc8a59ef1f8a65",
+      "reference": "localhost:32768/baseline@sha256:865733611cd29e2b01d1b56935d373e48f37aca6e543ceb944e009dd96221c3c",
+      "tag": "localhost:32768/baseline:3da6df698221b4e3ac3d9f37aa0ca5f82ac150cd"
+    },
+    "candidate": {
+      "commit": "14593e63cffe1f7ddccecbf0b731a77f91839aef",
+      "config_digest": "sha256:f3a8d9df5eb08ffa5b717b3d95887c8a57a819d68f565b33e54bb99304070902",
+      "platform_digest": "sha256:7993103f20a254828d91b3d4cb15de6f929e505a2407ab5eb30d3cd42db315e7",
+      "reference": "localhost:32768/candidate@sha256:e11965844cd6d547ba29c2bf9044e688f91c1d01eec5df5ae8b4a04b74f8329c",
+      "tag": "localhost:32768/candidate:14593e63cffe1f7ddccecbf0b731a77f91839aef"
+    }
+  },
+  "live_promtool": {
+    "elapsed_s": 1.22,
+    "metrics_counts": {
+      "inference_gateway_first_content_seconds_count:client_cancelled": 1,
+      "inference_gateway_first_content_seconds_count:completed": 2,
+      "inference_gateway_request_duration_seconds_count:client_cancelled": 1,
+      "inference_gateway_request_duration_seconds_count:completed": 2,
+      "slo_met": 2
+    },
+    "name": "live-promtool",
+    "promtool_exit_code": 0,
+    "promtool_version": "promtool, version 3.13.0 (branch: HEAD, revision: 40af9c2cdc0eda00f3622e867a27f6359f7295f3)",
+    "scrape_bytes": 22703,
+    "scrape_sha256": "185e368c3d2e00af9543a458a400c230c5f57d678810e0e53ea625ac40ae3b77",
+    "status": "PASS"
+  },
+  "passed_stages": 14,
+  "receipt_sha256": "81aa3629b1bc127a51181677b8dd2e50fa3b289c659de272759d2dbc842be0ca",
+  "run_id": 46260374500,
+  "run_url": "https://github.com/XiaoyunYin/multi-tenant-llm-inference-platform/actions/runs/46260374500",
+  "running": {
+    "helm-install-baseline": {
+      "elapsed_s": 9.434,
+      "name": "helm-install-baseline",
+      "running": {
+        "reference": "localhost:32768/baseline@sha256:865733611cd29e2b01d1b56935d373e48f37aca6e543ceb944e009dd96221c3c",
+        "running_digest": "sha256:865733611cd29e2b01d1b56935d373e48f37aca6e543ceb944e009dd96221c3c"
+      },
+      "status": "PASS"
+    },
+    "helm-rollback": {
+      "baseline_restored": true,
+      "elapsed_s": 5.821,
+      "name": "helm-rollback",
+      "running": {
+        "reference": "localhost:32768/baseline@sha256:865733611cd29e2b01d1b56935d373e48f37aca6e543ceb944e009dd96221c3c",
+        "running_digest": "sha256:865733611cd29e2b01d1b56935d373e48f37aca6e543ceb944e009dd96221c3c"
+      },
+      "status": "PASS"
+    },
+    "helm-uninstall": {
+      "elapsed_s": 45.942,
+      "name": "helm-uninstall",
+      "status": "PASS"
+    },
+    "helm-upgrade-candidate": {
+      "elapsed_s": 7.812,
+      "name": "helm-upgrade-candidate",
+      "running": {
+        "reference": "localhost:32768/candidate@sha256:e11965844cd6d547ba29c2bf9044e688f91c1d01eec5df5ae8b4a04b74f8329c",
+        "running_digest": "sha256:e11965844cd6d547ba29c2bf9044e688f91c1d01eec5df5ae8b4a04b74f8329c"
+      },
+      "status": "PASS"
+    },
+    "teardown": {
+      "cleanup_errors": [],
+      "cluster_present": false,
+      "elapsed_s": 3.757,
+      "kind_nodes_remaining": 0,
+      "name": "teardown",
+      "registry_remaining": 0,
+      "status": "PASS"
+    }
+  },
+  "trace_matched": true
+}

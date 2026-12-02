@@ -10,10 +10,11 @@ outside the assigned cancellation cohort.
 
 | Result | Conditions | Evidence |
 | --- | --- | --- |
-| **All 1,620 ordinary requests met both latency targets at 3 offered req/s on two L4s.** The run delivered 92.9 output tokens/s/GPU at an estimated $2.41 per million output tokens on the GPU-node-time basis. | One EKS run, Qwen2.5-7B-Instruct, 600 s plus drain, 10% assigned cancels | [Capacity and cost](experiments/capacity-cost/README.md) |
-| **At 8 offered req/s, the gateway rejected 41% of offers in a median 5.9 ms.** Only 863 of 4,320 ordinary requests met both latency targets. | Same run and window method. Both engines reached their 16-sequence ceiling. | [Streaming results](experiments/streaming-eks/README.md) |
-| **On one L4 at concurrency 4, median time per output token was 77.1 ms for BF16, 50.7 ms for FP8 and 39.5 ms for AWQ.** | Client concurrency 4, sequence cap 64, 24 completions per configuration. With warm-up carryover, peak engine running counts were 4, 29 and 32, respectively. | [Single-L4 results](experiments/single-l4/README.md) |
+| **All 1,620 ordinary requests met both latency targets at 3 offered req/s on two L4s.** The run delivered 92.9 output tokens/s/GPU at an estimated $2.41 per million SLO-qualified output tokens on the GPU-node-time basis. | One EKS run, Qwen2.5-7B-Instruct, 600 s plus drain, 10% assigned cancels | [Capacity and cost](experiments/capacity-cost/README.md) |
+| **At 8 offered req/s, the gateway rejected 41% of offers in a median 5.9 ms.** 863 of 4,320 ordinary requests met both latency targets, at an estimated $4.95 per million SLO-qualified output tokens on the GPU-node-time basis. | Same two-L4 EKS run and window. Both vLLM replicas reached their 16-sequence ceiling. | [Capacity and cost](experiments/capacity-cost/README.md) |
+| **On one L4 at concurrency 4, median time per output token was 77.1 ms for BF16, 50.7 ms for FP8 and 39.5 ms for AWQ.** | One Qwen2.5-7B-Instruct run, vLLM, client concurrency 4, sequence cap 64, 24 completions per configuration. With warm-up carryover, peak engine running counts were 4, 29 and 32, respectively. | [Single-L4 results](experiments/single-l4/README.md) |
 | **The gateway added 2.5–3.0 ms to median stream completion at 1,600 offered req/s on a CPU testbed.** | Three paired direct/gateway blocks with two native gateways, Redis and a fake backend on one Windows CPU testbed | [CPU profiling](experiments/inf036/README.md) |
+| **KEDA with Karpenter met the SLO on 14.31% of offers versus 2.68% on one fixed L4.** The demand node was Ready about 39 s after Pending. The new replica first completed a request about 771 s after Pending. | One EKS run, Qwen2.5-7B-Instruct on pinned vLLM, one fixed L4 plus up to one demand L4, 2,760 scheduled offers per arm. Node and request timings use different clocks. | [Cold-node autoscaling](experiments/cold-node-autoscaling/README.md) |
 
 ## Architecture
 
@@ -62,26 +63,30 @@ expiry as the fallback.
 | Routing | Round robin, least loaded and rendezvous prefix affinity with load escape. | [Gateway routing](internal/gateway) |
 | Tenant cache salts | HMAC-derived salts separate reuse keys by tenant. | [Routing key](internal/gateway/routing_key.go) |
 | Tenant API keys | Tenant-scoped hashed keys and revocation, with model and quota policy. | [Tenant configuration](internal/gateway/tenant.go) |
+| Tenant token budgets | Optional Redis fixed-window budgets reserve prompt and output capacity at admission and settle against durable usage. | [Token budget](internal/admission/token_budget.go) |
 | Usage metering | Optional Redis token ledger with durable admission, recovery, corrections and reconciliation. | [Metering](internal/admission/metering.go) |
 | Infrastructure | Terraform for EC2 GPU pilots and the two-L4 EKS deployment. | [Terraform](infra/terraform) |
 | Serving package | Helm chart with optional KEDA replica ownership and DCGM. | [Chart](deploy/helm/inference-platform) |
-| Observability | Prometheus metrics, OpenTelemetry traces, Grafana provisioning and DCGM GPU metrics. | [Observability](deploy/observability) |
-| CI | Go and Python checks, frozen evidence validation and CPU integration fixtures. | [Workflow](.github/workflows/ci.yml) |
+| Observability | Prometheus first-content and request-duration histograms, OpenTelemetry traces, Grafana, DCGM GPU metrics and multi-window burn-rate alerts. | [Scrape, trace and replay evidence](experiments/operability/README.md) |
+| CI/CD | Go and Python checks and frozen evidence validation. A manual Actions workflow installs, upgrades and rolls back SHA-tagged images on CPU kind, verifying the restored baseline digest. | [Checks](.github/workflows/ci.yml) and [hosted rollback evidence](experiments/operability/README.md#hosted-deploy-and-rollback-rehearsal) |
 
 ## Results
 
 ### EKS streaming and unit cost
 
-One ordered run on two fixed L4s tested 0.25, 1, 3 and 8 offered requests/s.
-The 3 req/s point is the highest tested rate with full ordinary-request attainment.
-Cost estimates give both GPU-node time and a full-session allocation.
+One ordered EKS run with Qwen2.5-7B-Instruct on vLLM and two fixed L4s
+tested 0.25, 1, 3 and 8 offered requests/s. The 3 req/s point is the
+highest tested rate with full ordinary-request attainment. The two
+GPU-node estimates use the same node time in each window. The
+SLO-qualified column counts output tokens only from validated ordinary
+streams that met both latency targets.
 
-| Offered req/s | SLO completions/s | HTTP 429/s | Output tokens/s/GPU | Estimated GPU-node $/1M | Estimated full-session $/1M |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0.25 | 0.225 | 0.000 | 7.832 | 28.54 | 487.29 |
-| 1 | 0.891 | 0.000 | 30.862 | 7.24 | 123.67 |
-| 3 | 2.673 | 0.000 | 92.924 | 2.41 | 41.07 |
-| 8 | 1.414 | 3.244 | 141.478 | 1.58 | 26.98 |
+| Offered req/s | SLO completions/s | HTTP 429/s | Output tokens/s/GPU | Estimated GPU-node $/1M | Estimated full-session $/1M | SLO-qualified GPU-node $/1M |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.25 | 0.225 | 0.000 | 7.832 | 28.54 | 487.29 | 28.54 |
+| 1 | 0.891 | 0.000 | 30.862 | 7.24 | 123.67 | 7.24 |
+| 3 | 2.673 | 0.000 | 92.924 | 2.41 | 41.07 | 2.41 |
+| 8 | 1.414 | 3.244 | 141.478 | 1.58 | 26.98 | 4.95 |
 
 All 526 sent cancels matched a vLLM frontend abort record.
 [Workload and frozen rows](experiments/streaming-eks/README.md) |
@@ -102,6 +107,25 @@ shares were 77%, 71% and 30% of 1,319 items for BF16, FP8 and AWQ, respectively.
 ![Weight size, KV capacity and median time per output token](experiments/single-l4/quantization.svg)
 
 [Configurations, timings and quality rows](experiments/single-l4/README.md)
+
+### vLLM and SGLang on one L4
+
+In one direct BF16 run with Qwen2.5-7B-Instruct on one L4, vLLM 0.29.0
+and SGLang v0.5.6.post2 met both latency targets on all 150 offers per start
+at 1.25 offers/s. Median first-token times were 0.402 s for the first
+vLLM start, 0.377 s for SGLang and 0.413 s for the vLLM repeat. Each start
+used the same 1,024-token prompts, 128-token output cap, 16-sequence cap
+and shared KV target. [Engine comparison and saturation caveat](experiments/engine-comparison/README.md#serving-engine-comparison)
+
+### Per-tenant token budgets
+
+In the repeated vLLM BF16 start in that same one-L4 run, tenant A offered
+6,144-token prompts and tenant B offered 1,024-token prompts. With request
+limits alone, B completed 33/60 offers and met the SLO on 0/60. Adding a
+token budget raised those counts to 43/60 and 2/60, while A's durable
+completions fell from 71 to 60. B's admitted-request p95 time to first token
+went from 15.993 s (n = 33) to 11.493 s (n = 43).
+[Matched arms and controls](experiments/engine-comparison/README.md#per-tenant-token-budgets)
 
 ### Noisy-neighbor quota
 
@@ -136,8 +160,8 @@ The order is confounded with the measured difference, so the comparison is descr
 
 ### KEDA autoscaling
 
-KEDA scaled vLLM from one to two replicas on two fixed L4 nodes.
-In one session with three cycles per arm, 2.67% of 8,280 scheduled offers met
+KEDA scaled vLLM 0.29.0 with Qwen2.5-7B-Instruct from one to two replicas
+on two fixed L4 nodes. In one session with three cycles per arm, 2.67% of 8,280 scheduled offers met
 the SLO with fixed-1, 78.86% with KEDA and 100% with fixed-2. The 1-minute
 baseline is included. The second replica first completed a request 194–210 s
 after burst onset. GPU node count stayed fixed.
@@ -145,6 +169,16 @@ after burst onset. GPU node count stayed fixed.
 ![Recorded GPU utilization during KEDA cycle 1](experiments/autoscaling/autoscaling-grafana.png)
 
 [Autoscaling results and conditions](experiments/autoscaling/README.md)
+
+### Latency metrics and alert replay
+
+One hosted CPU kind rehearsal recorded a promtool-clean live scrape
+and a matching OpenTelemetry trace, including the gateway's first-content
+and request-duration histograms. In a synthetic replay derived from
+recorded Qwen2.5-7B-Instruct requests in the one- and two-L4 KEDA session,
+both burn-rate rules fired 30 s after incident onset. They stayed silent
+in the healthy and client-cancellation controls.
+[Hosted verification and replay conditions](experiments/operability/README.md)
 
 ## How results are checked
 
@@ -156,9 +190,9 @@ Cloud runs end with verified teardown and a separate inventory.
 ## Limitations
 
 - The streaming and tuning results each cover one run with their exact model, runtime and load conditions.
-- Each GPU test used a single availability zone, with no cross-zone capacity inference.
+- The engine comparison describes two runtime pins on one L4. The cold-node result describes one EKS replay, with no cross-zone capacity inference.
 - The routing comparison is a pilot with order confounding.
-- The GPU nodes stay fixed and billed when replica count changes.
+- GPU nodes stayed fixed and billed in the KEDA-only test. The Karpenter replay measured cold scale-out. Its scale-in observer reached its deadline.
 - Cache isolation was shown by a direct probe. The routing pilot uses a single tenant.
 - Cancellation joins measure vLLM frontend abort submission. Per-request scheduler and KV release remain unmeasured.
 - CPU overhead includes Redis and the tested gateway path on the local fake-backend workload.
@@ -199,7 +233,7 @@ data: [DONE]
 ## Related systems
 
 llm-d documents Kubernetes-native serving and routing. SGLang documents a model-serving runtime.
-This project measures its own gateway and pinned vLLM configurations. The results establish no comparative ranking.
+This project measures its gateway and reports a descriptive single-L4 comparison of pinned vLLM and SGLang configurations.
 [Version-pinned references](experiments/related-systems.md)
 
 ## License

@@ -448,9 +448,22 @@ class KindTests(unittest.TestCase):
         start = source.index("if admissionResult.Decision != admission.Allowed {")
         end = source.index("\n\tif g.draining.Load()", start)
         system_capacity_path = source[start:end]
-        self.assertRegex(
+        self.assertIn(
+            "status, retryable := admissionRejection(admissionResult.Decision)",
             system_capacity_path,
-            r"status := http\.StatusTooManyRequests\s+if admissionResult\.Decision == admission\.CapacityReportsExpired \{\s+status = http\.StatusServiceUnavailable",
+        )
+        token_budget = handler.with_name("token_budget.go").read_text(encoding="utf-8")
+        rejection = re.search(
+            r"func admissionRejection\(decision admission\.Decision\) \(status int, retryable bool\) \{(.*?)\n\}",
+            token_budget,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            rejection, "Go admission status mapping must remain directly checkable"
+        )
+        self.assertRegex(
+            rejection.group(1),
+            r"if decision == admission\.CapacityReportsExpired \{\s+return http\.StatusServiceUnavailable, true\s+\}\s+return http\.StatusTooManyRequests,",
         )
 
     def test_redis_snapshot_labeler_labels_the_matching_snapshot_it_reads(self):

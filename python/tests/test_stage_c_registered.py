@@ -141,6 +141,7 @@ class RegisteredDigestTest(unittest.TestCase):
                 "allowed",
                 "tenant_rate_limit",
                 "tenant_concurrency_limit",
+                "tenant_token_budget_exceeded",
                 "system_capacity",
                 "capacity_reports_expired",
                 "",
@@ -163,7 +164,7 @@ class RegisteredDigestTest(unittest.TestCase):
         self.assertEqual(len(constructors), 44)
         self.assertEqual(
             codes - {"discovery_unknown", "capacity_reports_expired"},
-            set(GATEWAY_CODES),
+            set(GATEWAY_CODES) | {"tenant_token_budget_exceeded"},
         )
         unavailable = re.search(
             r"func postAdmissionUnavailableCode\([^)]*\) string \{(.*?)\n\}",

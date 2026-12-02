@@ -1,5 +1,10 @@
 -- Shared key order: admitted, admitted-at, progress, terminal, events,
 -- discrepancies, deadlines, open-deadlines, retired.
+-- The admission config and optional token namespace follow those keys.
+local admission_config = redis.call('GET', KEYS[10])
+if admission_config and ((string.find(admission_config, '|token_budget_v1|', 1, true) ~= nil) ~= (KEYS[11] ~= nil)) then
+  return redis.error_reply('token budget mode mismatch')
+end
 local recovery_grace_ms = 60 * 1000
 local correction_window_ms = 24 * 60 * 60 * 1000
 

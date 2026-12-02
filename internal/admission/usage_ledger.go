@@ -61,6 +61,7 @@ type UsageTerminal struct {
 	Completion              UsageCount              `json:"completion"`
 	Correction              *UsageCorrectionReceipt `json:"correction,omitempty"`
 	History                 []UsageTerminal         `json:"history,omitempty"`
+	TokenBudget             *TokenSettlement        `json:"token_budget,omitempty"`
 }
 
 // UsageCorrection carries a reviewed engine observation and binds its evidence.
@@ -106,19 +107,30 @@ var usageLua string
 //go:embed scripts/usage_maintenance.lua
 var usageMaintenanceLua string
 
+//go:embed scripts/token_settle.lua
+var tokenSettleLua string
+
 var (
-	updateUsage   = redis.NewScript(usageCommonLua + "\n" + usageLua)
-	maintainUsage = redis.NewScript(usageCommonLua + "\n" + usageMaintenanceLua)
+	updateUsage   = redis.NewScript(usageWriteSource(usageLua))
+	maintainUsage = redis.NewScript(usageWriteSource(usageMaintenanceLua))
 )
 
+func usageWriteSource(operation string) string {
+	return usageCommonLua + "\n" + tokenWindowLua + "\n" + tokenSettleLua + "\n" + operation
+}
+
 func (c *RedisCoordinator) usageKeys() []string {
-	return []string{
+	keys := []string{
 		c.keyPrefix + "usage:admitted", c.keyPrefix + "usage:admitted-at",
 		c.keyPrefix + "usage:progress", c.keyPrefix + "usage:terminal",
 		c.keyPrefix + "usage:events", c.keyPrefix + "usage:discrepancies",
 		c.keyPrefix + "usage:deadlines", c.keyPrefix + "usage:open-deadlines",
-		c.keyPrefix + "usage:retired",
+		c.keyPrefix + "usage:retired", c.keyPrefix + "config:global",
 	}
+	if c.config.TokenLimits {
+		keys = append(keys, c.tokenKeyPrefix())
+	}
+	return keys
 }
 
 func (c *RedisCoordinator) UsageMeteringEnabled() bool { return c.config.Metering }
@@ -202,7 +214,7 @@ func (c *RedisCoordinator) recordUsage(ctx context.Context, attempt UsageAttempt
 		return "", err
 	}
 	key := attempt.TenantID + ":" + attempt.ReservationID
-	reply, err := updateUsage.Run(ctx, c.client, c.usageKeys(), key, attempt.RequestID, attempt.OwnerEpoch,
+	reply, err := c.usageScript.Run(ctx, c.client, c.usageKeys(), key, attempt.RequestID, attempt.OwnerEpoch,
 		operation, key+"|"+attempt.OwnerEpoch+"|"+id, fmt.Sprintf("%x", sha256.Sum256(body)), body).StringSlice()
 	if err != nil {
 		return "", fmt.Errorf("persist metered usage: %w", err)

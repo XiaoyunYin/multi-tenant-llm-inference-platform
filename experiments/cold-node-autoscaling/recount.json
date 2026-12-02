@@ -1,0 +1,41 @@
+{
+  "runs": 1,
+  "slo": {
+    "completion_s_max": 15,
+    "ttft_s_max": 1
+  },
+  "baseline_s": 60,
+  "burst_s": 900,
+  "drain_s": 120,
+  "arms": {
+    "fixed-1": {
+      "scheduled": 2760,
+      "completed": 1904,
+      "http_429": 856,
+      "slo_met": 74,
+      "slo_attainment_pct": 2.68,
+      "burst_scheduled": 2700,
+      "burst_slo_met": 14,
+      "frozen_offer_rows_sha256": "5bdb30d88d8cdd9c6caf7989c6e5873b73d021a6c8518167d41fe2b62aa56d49"
+    },
+    "keda": {
+      "scheduled": 2760,
+      "completed": 2000,
+      "http_429": 760,
+      "slo_met": 395,
+      "slo_attainment_pct": 14.31,
+      "burst_scheduled": 2700,
+      "burst_slo_met": 335,
+      "frozen_offer_rows_sha256": "b34232e5b57bcaa4fbd89a349b9c653d87e01d0e41e29a6b705fa26a276935d4"
+    }
+  },
+  "cold_path": {
+    "pending_to_node_ready_s_approx": 39,
+    "pending_to_first_completion_s": 771.195,
+    "first_completion_s_from_client_replay_start": 854.84,
+    "burst_onset_to_operator_endpoint_ready_s_approx": 792,
+    "image_pull_s_kubelet_event": 272.655,
+    "weight_staging_s_monotonic": 226.607,
+    "scale_in_terminal_read": null
+  }
+}

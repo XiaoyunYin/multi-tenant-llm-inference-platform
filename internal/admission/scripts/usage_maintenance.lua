@@ -41,11 +41,13 @@ for _, key in ipairs(expired) do
     local owner = state and state.owner_epoch or 'owner_00000000000000000000000000000000'
     local row = terminal_row(key, request, owner, state,
       {model = '', engine = '', model_pin = '', tokenizer = ''}, 'owner_lost', false, key .. '|owner_lost')
+    local valid, adjustment = prepare_token_settlement(key, row)
+    if not valid then return redis.error_reply('token budget version conflict') end
+    apply_token_settlement(key, cjson.encode(row), adjustment, true)
     if state then
       state.fenced = true
       redis.call('HSET', KEYS[3], key, cjson.encode(state))
     end
-    redis.call('HSET', KEYS[4], key, cjson.encode(row))
     finalized = finalized + 1
   end
   redis.call('ZREM', KEYS[8], key)

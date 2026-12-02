@@ -1,0 +1,38 @@
+groups:
+  - name: gateway-slo-burn
+    interval: 15s
+    rules:
+      - record: job:inference_gateway_slo_burn:rate1m
+        expr: |
+          (1 -
+            sum by (job) (rate(inference_gateway_request_slo_met_total{job="gateway"}[1m]))
+            / sum by (job) (rate(inference_gateway_request_duration_seconds_count{job="gateway",outcome!="client_cancelled"}[1m]))
+          ) / 0.01
+      - record: job:inference_gateway_slo_burn:rate3m
+        expr: |
+          (1 -
+            sum by (job) (rate(inference_gateway_request_slo_met_total{job="gateway"}[3m]))
+            / sum by (job) (rate(inference_gateway_request_duration_seconds_count{job="gateway",outcome!="client_cancelled"}[3m]))
+          ) / 0.01
+      - record: job:inference_gateway_slo_burn:rate8m
+        expr: |
+          (1 -
+            sum by (job) (rate(inference_gateway_request_slo_met_total{job="gateway"}[8m]))
+            / sum by (job) (rate(inference_gateway_request_duration_seconds_count{job="gateway",outcome!="client_cancelled"}[8m]))
+          ) / 0.01
+      - alert: GatewaySLOBurnFast
+        expr: |
+          job:inference_gateway_slo_burn:rate1m > 10
+          and on (job) job:inference_gateway_slo_burn:rate3m > 10
+        labels:
+          severity: page
+        annotations:
+          summary: Gateway SLO burn exceeds 10x in the 1m and 3m windows
+      - alert: GatewaySLOBurnSlow
+        expr: |
+          job:inference_gateway_slo_burn:rate3m > 5
+          and on (job) job:inference_gateway_slo_burn:rate8m > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: Gateway SLO burn exceeds 5x in the 3m and 8m windows

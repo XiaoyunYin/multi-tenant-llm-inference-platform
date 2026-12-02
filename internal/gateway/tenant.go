@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"multi-tenant-llm-inference-platform/internal/admission"
 )
 
 var (
@@ -29,6 +31,8 @@ type TenantSpec struct {
 	RequestRateLimit int64    `json:"request_rate_limit"`
 	RateWindowMS     int64    `json:"request_rate_window_ms"`
 	MaxConcurrent    int64    `json:"max_concurrent"`
+	TokenBudget      int64    `json:"token_budget,omitempty"`
+	TokenWindowMS    int64    `json:"token_window_ms,omitempty"`
 	SetupBackendID   string   `json:"setup_backend_id,omitempty"`
 }
 
@@ -47,6 +51,8 @@ type TenantPolicy struct {
 	RequestRateLimit  int64
 	RequestRateWindow time.Duration
 	MaxConcurrent     int64
+	TokenBudget       int64
+	TokenWindow       time.Duration
 	SetupBackendID    string
 	credentialDigest  [sha256.Size]byte
 	models            map[string]struct{}
@@ -167,11 +173,17 @@ func newTenantRegistry(specs []TenantSpec, cacheSaltSecret CacheSaltSecret, mana
 		if spec.RateWindowMS > int64((24*time.Hour)/time.Millisecond) {
 			return nil, fmt.Errorf("tenant %q request rate window must not exceed 24 hours", spec.TenantID)
 		}
+		if (spec.TokenBudget != 0 || spec.TokenWindowMS != 0) &&
+			(spec.TokenWindowMS < 1 || spec.TokenWindowMS > (24*time.Hour).Milliseconds() ||
+				!admission.ValidTokenLimit(spec.TokenBudget, time.Duration(spec.TokenWindowMS)*time.Millisecond)) {
+			return nil, fmt.Errorf("tenant %q token budget and window must be valid when supplied", spec.TenantID)
+		}
 		policy := &TenantPolicy{
 			ID: spec.TenantID, MaxRequestBytes: spec.MaxRequestBytes,
 			MaxOutputTokens: spec.MaxOutputTokens, RequestRateLimit: spec.RequestRateLimit,
 			RequestRateWindow: time.Duration(spec.RateWindowMS) * time.Millisecond,
 			MaxConcurrent:     spec.MaxConcurrent, credentialDigest: digest, models: models,
+			TokenBudget: spec.TokenBudget, TokenWindow: time.Duration(spec.TokenWindowMS) * time.Millisecond,
 			SetupBackendID: spec.SetupBackendID,
 			cacheSalt:      deriveCacheSalt(cacheSaltSecret, spec.TenantID),
 		}
@@ -181,6 +193,15 @@ func newTenantRegistry(specs []TenantSpec, cacheSaltSecret CacheSaltSecret, mana
 		}
 	}
 	return registry, nil
+}
+
+func (r *TenantRegistry) validateTokenLimits() error {
+	for _, tenant := range r.byTenant {
+		if !admission.ValidTokenLimit(tenant.TokenBudget, tenant.TokenWindow) {
+			return fmt.Errorf("tenant %q requires a token budget and window with token limits enabled", tenant.ID)
+		}
+	}
+	return nil
 }
 
 func LoadTenantRegistry(reader io.Reader, cacheSaltSecret CacheSaltSecret) (*TenantRegistry, error) {

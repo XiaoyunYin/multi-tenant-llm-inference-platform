@@ -140,6 +140,7 @@ type Gateway struct {
 	tenants          *TenantRegistry
 	admission        admission.Coordinator
 	usage            usageLedger
+	tokenLimits      bool
 	usagePins        admission.UsagePins
 	usageOwner       string
 	logger           *slog.Logger
@@ -255,6 +256,15 @@ func New(config Config, registry *Registry, client *http.Client, logger *slog.Lo
 	if ledger, ok := gateway.admission.(usageLedger); ok && ledger.UsageMeteringEnabled() {
 		gateway.usage = ledger
 		gateway.usageOwner = newID("owner")
+	}
+	if coordinator, ok := gateway.admission.(interface{ TokenLimitsEnabled() bool }); ok && coordinator.TokenLimitsEnabled() {
+		if gateway.usage == nil {
+			return nil, errors.New("token limits require durable Redis metering")
+		}
+		if err := gateway.tenants.validateTokenLimits(); err != nil {
+			return nil, err
+		}
+		gateway.tokenLimits = true
 	}
 	managed, _ := gateway.admission.(interface{ ManagedCredentials() bool })
 	if (gateway.tenants.managed != nil) != (managed != nil && managed.ManagedCredentials()) {
@@ -624,13 +634,19 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 	if g.config.LogAdmissionTiming {
 		admissionStarted = time.Now()
 	}
-	admissionResult, admissionErr := g.admission.Admit(admissionContext, admission.Request{
+	admissionRequest := admission.Request{
 		TenantID: tenant.ID, ReservationID: reservationID, Credential: fence, RequestID: requestID,
 		Limits: admission.Limits{
 			RequestLimit: tenant.RequestRateLimit, RequestWindow: tenant.RequestRateWindow,
 			MaxConcurrent: tenant.MaxConcurrent,
 		},
-	})
+	}
+	if g.tokenLimits {
+		admissionRequest.Limits.TokenBudget = tenant.TokenBudget
+		admissionRequest.Limits.TokenWindow = tenant.TokenWindow
+		admissionRequest.TokenCharge = tokenCharge(decoded.Messages, *decoded.MaxTokens)
+	}
+	admissionResult, admissionErr := g.admission.Admit(admissionContext, admissionRequest)
 	if g.config.LogAdmissionTiming {
 		admissionElapsedNS = time.Since(admissionStarted).Nanoseconds()
 	}
@@ -684,14 +700,12 @@ func (g *Gateway) chatCompletions(response http.ResponseWriter, request *http.Re
 		terminal = requestTerminal{cause: terminalRejected, code: code}
 		g.metrics.rejected.Add(1)
 		g.metrics.recordAdmissionDenial(admissionResult.Decision)
-		status := http.StatusTooManyRequests
-		if admissionResult.Decision == admission.CapacityReportsExpired {
-			status = http.StatusServiceUnavailable
-		} else if admissionResult.RetryAfter > 0 {
+		status, retryable := admissionRejection(admissionResult.Decision)
+		if status == http.StatusTooManyRequests && retryable && admissionResult.RetryAfter > 0 {
 			retrySeconds := max(int64(1), int64(math.Ceil(admissionResult.RetryAfter.Seconds())))
 			response.Header().Set("Retry-After", strconv.FormatInt(retrySeconds, 10))
 		}
-		g.writeError(response, status, code, requestID, true)
+		g.writeError(response, status, code, requestID, retryable)
 		return
 	}
 	var usage *meteredAttempt
@@ -1498,6 +1512,9 @@ func validateEvent(data []byte, requestID, model string) (validatedEvent, error)
 	for key, value := range delta {
 		switch key {
 		case "role":
+			if value == nil {
+				continue
+			}
 			text, ok := value.(string)
 			if !ok || text != "assistant" {
 				return validatedEvent{}, errors.New("invalid assistant role")
@@ -1505,6 +1522,9 @@ func validateEvent(data []byte, requestID, model string) (validatedEvent, error)
 			canonicalDelta[key] = text
 			hasBenignField = true
 		case "content":
+			if value == nil {
+				continue
+			}
 			text, ok := value.(string)
 			if !ok {
 				return validatedEvent{}, errors.New("content must be a string")

@@ -182,6 +182,11 @@ func runGateway(checkConfig bool, usageArgs []string) int {
 		logger.Error("ADMISSION_METERING_MODE must be off or on with Redis admission")
 		return 2
 	}
+	tokenMode := envOrDefault("ADMISSION_TOKEN_LIMITS_MODE", "off")
+	if tokenMode != "off" && (tokenMode != "on" || meterMode != "on") {
+		logger.Error("ADMISSION_TOKEN_LIMITS_MODE must be off or on with durable Redis metering")
+		return 2
+	}
 	if usageArgs != nil && meterMode != "on" {
 		logger.Error("usage maintenance requires metered Redis")
 		return 2
@@ -214,6 +219,7 @@ func runGateway(checkConfig bool, usageArgs []string) int {
 		}
 		coordinator, err = admission.NewRedisCoordinator(redisClient, admission.RedisConfig{
 			Metering:           meterMode == "on",
+			TokenLimits:        tokenMode == "on",
 			ManagedCredentials: authMode == "managed",
 			MeasurementCapture: os.Getenv("GATEWAY_MEASUREMENT_PATH") != "",
 			Namespace:          envOrDefault("ADMISSION_NAMESPACE", "mti:local:v1"),

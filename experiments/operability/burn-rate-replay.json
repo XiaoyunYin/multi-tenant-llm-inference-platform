@@ -1,0 +1,62 @@
+{
+  "alert_assertions": 918,
+  "cancel_denominator_mutant_detected": true,
+  "check_rules": "PASS",
+  "client_cancel_control": {
+    "source_segment_client_cancels": 270,
+    "source_segment_offers": 2700,
+    "source_segment_server_timeouts": 60
+  },
+  "fixture_sha256": "6b0e988408901bb27b12db21d6e08a8a34171b36f5ec9b2b30c05f57b304cf76",
+  "incident_start_s": 480,
+  "interval_s": 15,
+  "kind": "synthetic_from_recorded_scheduled_offer_rows",
+  "promtool": "promtool, version 3.13.0 (branch: HEAD, revision: 40af9c2cdc0eda00f3622e867a27f6359f7295f3)",
+  "recovery_start_s": 1380,
+  "rule_sha256": "114fa1ca219a9231d44ef03a755451906f981422dc716bb8694ead91c1868277",
+  "sources": {
+    "fixed-1": {
+      "offers": 2700,
+      "sha256": "4fb749c3825dac28b7665315efa5345d12a7c044c72f7d3dcd19727d710c5beb",
+      "slo_met": 14
+    },
+    "fixed-2": {
+      "offers": 2700,
+      "sha256": "18dd241237e8859f739aaa5afdcda73a3a82d4a3ddb9db8d005cf701e35c515b",
+      "slo_met": 2700
+    }
+  },
+  "test_rules": "PASS",
+  "timeline": {
+    "synthetic_10_percent_client_cancels": {
+      "GatewaySLOBurnFast": [],
+      "GatewaySLOBurnSlow": []
+    },
+    "synthetic_fixed_1_incident": {
+      "GatewaySLOBurnFast": [
+        {
+          "at_s": 510,
+          "firing": true
+        },
+        {
+          "at_s": 1425,
+          "firing": false
+        }
+      ],
+      "GatewaySLOBurnSlow": [
+        {
+          "at_s": 510,
+          "firing": true
+        },
+        {
+          "at_s": 1545,
+          "firing": false
+        }
+      ]
+    },
+    "synthetic_fixed_2_control": {
+      "GatewaySLOBurnFast": [],
+      "GatewaySLOBurnSlow": []
+    }
+  }
+}

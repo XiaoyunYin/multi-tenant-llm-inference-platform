@@ -50,8 +50,10 @@ if operation == 'correction' then
   row.correction = {arrival_unix_ms = arrived, evidence_sha256 = body.evidence_sha256, reason = body.reason}
   row.correction_fingerprint = fingerprint
   row.prompt, row.completion = usage_counts(key, event .. '|' .. fingerprint, true, row.checkpoint, row.outcome == 'completed')
+  local valid, adjustment = prepare_token_settlement(key, row, previous)
+  if not valid then return conflict('token_budget_version_conflict') end
   local updated = cjson.encode(row)
-  redis.call('HSET', KEYS[4], key, updated)
+  apply_token_settlement(key, updated, adjustment)
   return {'written', updated}
 end
 
@@ -95,8 +97,10 @@ elseif operation == 'terminal' then
   row = terminal_row(key, request, owner, state, body.pins, body.outcome, body.stream_committed == true,
     event .. '|' .. fingerprint)
   row.event_fingerprint = fingerprint
+  local valid, adjustment = prepare_token_settlement(key, row)
+  if not valid then return conflict('token_budget_version_conflict') end
   local result = cjson.encode(row)
-  redis.call('HSET', KEYS[4], key, result)
+  apply_token_settlement(key, result, adjustment, true)
   redis.call('ZREM', KEYS[8], key)
   return {'written', result}
 else

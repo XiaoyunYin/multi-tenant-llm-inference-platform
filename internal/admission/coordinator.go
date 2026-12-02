@@ -20,6 +20,7 @@ const (
 	TenantConcurrencyLimited
 	SystemCapacityLimited
 	CapacityReportsExpired
+	TenantTokenBudgetExceeded
 )
 
 func (decision Decision) Code() string {
@@ -34,6 +35,8 @@ func (decision Decision) Code() string {
 		return "system_capacity"
 	case CapacityReportsExpired:
 		return "capacity_reports_expired"
+	case TenantTokenBudgetExceeded:
+		return "tenant_token_budget_exceeded"
 	default:
 		return ""
 	}
@@ -43,6 +46,8 @@ type Limits struct {
 	RequestLimit  int64
 	RequestWindow time.Duration
 	MaxConcurrent int64
+	TokenBudget   int64
+	TokenWindow   time.Duration
 }
 
 type CredentialFence struct {
@@ -56,6 +61,7 @@ type Request struct {
 	TenantID      string
 	ReservationID string
 	Limits        Limits
+	TokenCharge   int64
 }
 
 type Result struct {
@@ -72,6 +78,7 @@ type Coordinator interface {
 
 type RedisConfig struct {
 	Metering             bool
+	TokenLimits          bool
 	ManagedCredentials   bool
 	MeasurementCapture   bool // Secured, untrimmed Redis Stream; default off.
 	Namespace            string
@@ -116,6 +123,7 @@ type RedisCoordinator struct {
 	stateTTLMS      int64
 	admitScript     *redis.Script
 	releaseScript   *redis.Script
+	usageScript     *redis.Script
 }
 
 func NewRedisCoordinator(client redis.Scripter, config RedisConfig) (*RedisCoordinator, error) {
@@ -141,6 +149,9 @@ func NewRedisCoordinator(client redis.Scripter, config RedisConfig) (*RedisCoord
 	if config.TombstoneTTL < config.LeaseDuration {
 		return nil, errors.New("tombstone duration must be at least the lease duration")
 	}
+	if config.TokenLimits && !config.Metering {
+		return nil, errors.New("token limits require durable Redis metering")
+	}
 	if config.Metering {
 		if config.UsageExecutionWindow == 0 {
 			config.UsageExecutionWindow = config.LeaseDuration
@@ -158,11 +169,16 @@ func NewRedisCoordinator(client redis.Scripter, config RedisConfig) (*RedisCoord
 	}
 	stateTTL *= 3
 	prefix := config.Namespace + ":{admission}:"
+	source, err := admissionSourceForConfig(config)
+	if err != nil {
+		return nil, err
+	}
 	return &RedisCoordinator{
 		client: client, config: config, keyPrefix: prefix,
 		globalMemberKey: prefix + "global:active",
 		stateTTLMS:      stateTTL.Milliseconds(),
-		admitScript:     redis.NewScript(admissionSource(config.Metering)), releaseScript: redis.NewScript(releaseLua),
+		admitScript:     redis.NewScript(source), releaseScript: redis.NewScript(releaseLua),
+		usageScript: updateUsage,
 	}, nil
 }
 
@@ -218,6 +234,14 @@ func (c *RedisCoordinator) Admit(ctx context.Context, request Request) (Result, 
 			c.keyPrefix+"usage:retired", c.keyPrefix+"usage:discrepancies")
 		args = append(args, request.RequestID, c.config.UsageExecutionWindow.Milliseconds())
 	}
+	if c.config.TokenLimits {
+		if !ValidTokenLimit(request.Limits.TokenBudget, request.Limits.TokenWindow) ||
+			request.TokenCharge <= 0 || request.TokenCharge > MaxTokenBudget+1 {
+			return Result{}, errors.New("invalid token reservation")
+		}
+		keys = append(keys, c.tokenKeyPrefix())
+		args = append(args, request.Limits.TokenBudget, request.Limits.TokenWindow.Milliseconds(), request.TokenCharge)
+	}
 	value, err := c.admitScript.Run(
 		ctx,
 		c.client,
@@ -257,6 +281,12 @@ func (c *RedisCoordinator) ReportHealthy(ctx context.Context, gateway string, he
 	args = append(args, c.capacityArgs(op, gateway, healthy)...)
 	if c.config.ManagedCredentials {
 		args = append(args, "managed")
+	}
+	if c.config.TokenLimits {
+		for len(args) < 22 {
+			args = append(args, "")
+		}
+		args = append(args, c.config.UsageExecutionWindow.Milliseconds())
 	}
 	value, err := c.admitScript.Run(ctx, c.client, keys, args...).Result()
 	if err != nil {
@@ -374,6 +404,8 @@ func parseAdmissionResult(value any) (Result, error) {
 		result.Decision = SystemCapacityLimited
 	case "capacity_reports_expired":
 		result.Decision = CapacityReportsExpired
+	case "tenant_token_budget_exceeded":
+		result.Decision = TenantTokenBudgetExceeded
 	case "credential_denied":
 		return Result{}, ErrCredentialDenied
 	case "released":

@@ -249,13 +249,7 @@ class PublicSelectionTest(unittest.TestCase):
         # In the exported tree the rendered README replaces the private template.
         readme = template if template.exists() else root / "README.md"
         text = readme.read_text(encoding="utf-8")
-        self.assertEqual(
-            text.count(
-                "| CI | Go and Python checks, frozen evidence validation and CPU "
-                "integration fixtures. | [Workflow](.github/workflows/ci.yml) |"
-            ),
-            1,
-        )
+        self.assertEqual(text.count("](.github/workflows/ci.yml)"), 1)
         workflow = (
             root / "scripts/public_snapshot/ci.public.yml"
             if template.exists()

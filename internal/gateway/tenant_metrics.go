@@ -14,7 +14,7 @@ const unknownMetricTenant = "__unknown__"
 var admissionMetricOutcomes = [...]string{
 	"allowed", "tenant_rate_limit", "tenant_concurrency_limit",
 	"system_capacity", "capacity_reports_expired", "credential_denied",
-	"unavailable", "not_attempted", "other",
+	"unavailable", "not_attempted", "tenant_token_budget_exceeded", "other",
 }
 
 var rejectionMetricCodes = [...]string{
@@ -22,7 +22,7 @@ var rejectionMetricCodes = [...]string{
 	"unsupported_media_type", "model_not_allowed", "discovery_unknown",
 	"gateway_capacity", "admission_unavailable", "tenant_rate_limit",
 	"tenant_concurrency_limit", "system_capacity", "capacity_reports_expired",
-	"post_admission_unavailable", "other",
+	"post_admission_unavailable", "tenant_token_budget_exceeded", "other",
 }
 
 type tenantCounter struct {
