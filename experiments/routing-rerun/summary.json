@@ -1,0 +1,375 @@
+{
+  "decision": "inconclusive at six pairs",
+  "ladder": [
+    {
+      "goodput": 1.0,
+      "rate": 3
+    },
+    {
+      "goodput": 1.0,
+      "rate": 4
+    },
+    {
+      "goodput": 0.9183333333333333,
+      "rate": 5
+    }
+  ],
+  "max_dispatch_lag_wall_s": 0.007197634999101865,
+  "pairs": [
+    {
+      "effect_pp": -1.875,
+      "order": "AB",
+      "pair": "p1",
+      "runs": [
+        {
+          "assigned": 2285,
+          "delivered_rate": 5.0,
+          "escapes": 0,
+          "good": 2274,
+          "goodput": 0.9475,
+          "p95_ttft_s": 0.6095607130000644,
+          "placed_as_predicted": 1191,
+          "policy": "round_robin",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 386048,
+              "queries": 1169408
+            },
+            "gpu-1": {
+              "hits": 401952,
+              "queries": 1169408
+            }
+          },
+          "rate": 5,
+          "rejections": 115,
+          "scheduled": 2400,
+          "ttft_samples": 2285,
+          "validity": []
+        },
+        {
+          "assigned": 2319,
+          "delivered_rate": 5.0,
+          "escapes": 466,
+          "good": 2229,
+          "goodput": 0.92875,
+          "p95_ttft_s": 0.9232029159998092,
+          "placed_as_predicted": 1852,
+          "policy": "hash_affinity",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 427344,
+              "queries": 1187840
+            },
+            "gpu-1": {
+              "hits": 436128,
+              "queries": 1186816
+            }
+          },
+          "rate": 5,
+          "rejections": 81,
+          "scheduled": 2400,
+          "ttft_samples": 2319,
+          "validity": []
+        }
+      ]
+    },
+    {
+      "effect_pp": 0.9166666666666666,
+      "order": "BA",
+      "pair": "p2",
+      "runs": [
+        {
+          "assigned": 2307,
+          "delivered_rate": 5.0,
+          "escapes": 471,
+          "good": 2206,
+          "goodput": 0.9191666666666667,
+          "p95_ttft_s": 0.9592188599999645,
+          "placed_as_predicted": 1835,
+          "policy": "hash_affinity",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 421344,
+              "queries": 1181696
+            },
+            "gpu-1": {
+              "hits": 415152,
+              "queries": 1180672
+            }
+          },
+          "rate": 5,
+          "rejections": 93,
+          "scheduled": 2400,
+          "ttft_samples": 2307,
+          "validity": []
+        },
+        {
+          "assigned": 2227,
+          "delivered_rate": 5.0,
+          "escapes": 0,
+          "good": 2184,
+          "goodput": 0.91,
+          "p95_ttft_s": 0.7757788709996021,
+          "placed_as_predicted": 1131,
+          "policy": "round_robin",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 323312,
+              "queries": 1139712
+            },
+            "gpu-1": {
+              "hits": 308400,
+              "queries": 1141760
+            }
+          },
+          "rate": 5,
+          "rejections": 173,
+          "scheduled": 2400,
+          "ttft_samples": 2227,
+          "validity": []
+        }
+      ]
+    },
+    {
+      "effect_pp": -1.6666666666666667,
+      "order": "BA",
+      "pair": "p3",
+      "runs": [
+        {
+          "assigned": 2313,
+          "delivered_rate": 5.0,
+          "escapes": 451,
+          "good": 2200,
+          "goodput": 0.9166666666666666,
+          "p95_ttft_s": 0.9891830839997056,
+          "placed_as_predicted": 1862,
+          "policy": "hash_affinity",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 426672,
+              "queries": 1190912
+            },
+            "gpu-1": {
+              "hits": 400336,
+              "queries": 1176576
+            }
+          },
+          "rate": 5,
+          "rejections": 87,
+          "scheduled": 2400,
+          "ttft_samples": 2313,
+          "validity": []
+        },
+        {
+          "assigned": 2265,
+          "delivered_rate": 5.0,
+          "escapes": 0,
+          "good": 2240,
+          "goodput": 0.9333333333333333,
+          "p95_ttft_s": 0.7523994650000532,
+          "placed_as_predicted": 1133,
+          "policy": "round_robin",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 357392,
+              "queries": 1160192
+            },
+            "gpu-1": {
+              "hits": 377584,
+              "queries": 1160192
+            }
+          },
+          "rate": 5,
+          "rejections": 135,
+          "scheduled": 2400,
+          "ttft_samples": 2265,
+          "validity": []
+        }
+      ]
+    },
+    {
+      "effect_pp": -1.3333333333333333,
+      "order": "AB",
+      "pair": "p4",
+      "runs": [
+        {
+          "assigned": 2280,
+          "delivered_rate": 5.0,
+          "escapes": 0,
+          "good": 2267,
+          "goodput": 0.9445833333333333,
+          "p95_ttft_s": 0.6267171059998873,
+          "placed_as_predicted": 1091,
+          "policy": "round_robin",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 386080,
+              "queries": 1167360
+            },
+            "gpu-1": {
+              "hits": 372272,
+              "queries": 1167360
+            }
+          },
+          "rate": 5,
+          "rejections": 120,
+          "scheduled": 2400,
+          "ttft_samples": 2280,
+          "validity": []
+        },
+        {
+          "assigned": 2321,
+          "delivered_rate": 5.0,
+          "escapes": 444,
+          "good": 2235,
+          "goodput": 0.93125,
+          "p95_ttft_s": 0.9063384199998836,
+          "placed_as_predicted": 1877,
+          "policy": "hash_affinity",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 460928,
+              "queries": 1196032
+            },
+            "gpu-1": {
+              "hits": 431168,
+              "queries": 1180672
+            }
+          },
+          "rate": 5,
+          "rejections": 79,
+          "scheduled": 2400,
+          "ttft_samples": 2321,
+          "validity": []
+        }
+      ]
+    },
+    {
+      "effect_pp": -3.25,
+      "order": "AB",
+      "pair": "p5",
+      "runs": [
+        {
+          "assigned": 2248,
+          "delivered_rate": 5.0,
+          "escapes": 0,
+          "good": 2221,
+          "goodput": 0.9254166666666667,
+          "p95_ttft_s": 0.7293467910003528,
+          "placed_as_predicted": 1100,
+          "policy": "round_robin",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 367184,
+              "queries": 1150976
+            },
+            "gpu-1": {
+              "hits": 340256,
+              "queries": 1149952
+            }
+          },
+          "rate": 5,
+          "rejections": 152,
+          "scheduled": 2400,
+          "ttft_samples": 2248,
+          "validity": []
+        },
+        {
+          "assigned": 2287,
+          "delivered_rate": 5.0,
+          "escapes": 526,
+          "good": 2143,
+          "goodput": 0.8929166666666667,
+          "p95_ttft_s": 1.0369464180002979,
+          "placed_as_predicted": 1761,
+          "policy": "hash_affinity",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 390400,
+              "queries": 1178624
+            },
+            "gpu-1": {
+              "hits": 388592,
+              "queries": 1163264
+            }
+          },
+          "rate": 5,
+          "rejections": 113,
+          "scheduled": 2400,
+          "ttft_samples": 2287,
+          "validity": []
+        }
+      ]
+    },
+    {
+      "effect_pp": 1.25,
+      "order": "BA",
+      "pair": "p6",
+      "runs": [
+        {
+          "assigned": 2310,
+          "delivered_rate": 5.0,
+          "escapes": 449,
+          "good": 2214,
+          "goodput": 0.9225,
+          "p95_ttft_s": 0.948294612000609,
+          "placed_as_predicted": 1861,
+          "policy": "hash_affinity",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 414256,
+              "queries": 1183744
+            },
+            "gpu-1": {
+              "hits": 438208,
+              "queries": 1178624
+            }
+          },
+          "rate": 5,
+          "rejections": 90,
+          "scheduled": 2400,
+          "ttft_samples": 2310,
+          "validity": []
+        },
+        {
+          "assigned": 2257,
+          "delivered_rate": 5.0,
+          "escapes": 0,
+          "good": 2184,
+          "goodput": 0.91,
+          "p95_ttft_s": 0.8379826410000533,
+          "placed_as_predicted": 1142,
+          "policy": "round_robin",
+          "prefix_cache_tokens": {
+            "gpu-0": {
+              "hits": 403408,
+              "queries": 1155072
+            },
+            "gpu-1": {
+              "hits": 338704,
+              "queries": 1155072
+            }
+          },
+          "rate": 5,
+          "rejections": 143,
+          "scheduled": 2400,
+          "ttft_samples": 2257,
+          "validity": []
+        }
+      ]
+    }
+  ],
+  "selected_rate_req_s": 5,
+  "spares_used": 0,
+  "uncertainty": {
+    "mean_pp": -0.9930555555555556,
+    "median_pp": -1.5,
+    "paired_t_90_interval_pp": [
+      -2.4235744449316265,
+      0.4374633338205154
+    ],
+    "sign_test_p": 0.6875
+  },
+  "undispatched_offers_all_runs": 0,
+  "valid_pairs": 6
+}

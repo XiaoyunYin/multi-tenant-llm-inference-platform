@@ -150,10 +150,14 @@ pprof snapshots were captured separately from the unprofiled latency comparisons
 Only the reported paired load point supports the headline overhead.
 [Protocol, overhead and profiles](experiments/inf036/README.md)
 
-### Routing pilot
+<a id="routing-pilot"></a>
 
-One two-L4 session compared three routing policies across two blocks with different orders.
-The order is confounded with the measured difference, so the comparison is descriptive.
+### Routing
+
+A pre-registered rerun compared round robin with rendezvous prefix affinity on two L4 GPUs (vLLM, Qwen2.5-7B-Instruct, 5 req/s, six A/B pairs with balanced order). Affinity had fewer 429 rejections in all six pairs (79–113 vs 115–173 of 2,400 offers) but higher p95 TTFT in all six (+110 to +314 ms). Goodput differences ranged from −3.25 to +1.25 percentage points (mean −0.99, 90% interval −2.42 to +0.44), so the registered result is inconclusive. An earlier two-block pilot that suggested a gain for affinity had order confounding and did not replicate. It stays below as a descriptive pilot.
+
+[Paired rerun conditions and results](experiments/routing-rerun/README.md)
+
 ![Paired throughput in two routing pilot blocks](experiments/r1/r1-throughput.png)
 
 [Pilot conditions and chart](experiments/r1/README.md)
@@ -191,9 +195,9 @@ Cloud runs end with verified teardown and a separate inventory.
 
 - The streaming and tuning results each cover one run with their exact model, runtime and load conditions.
 - The engine comparison describes two runtime pins on one L4. The cold-node result describes one EKS replay, with no cross-zone capacity inference.
-- The routing comparison is a pilot with order confounding.
+- The routing rerun covers one session, one model, one measured rate and one availability zone.
 - GPU nodes stayed fixed and billed in the KEDA-only test. The Karpenter replay measured cold scale-out. Its scale-in observer reached its deadline.
-- Cache isolation was shown by a direct probe. The routing pilot uses a single tenant.
+- Cache isolation was shown by a direct probe. Both routing experiments use a single tenant.
 - Cancellation joins measure vLLM frontend abort submission. Per-request scheduler and KV release remain unmeasured.
 - CPU overhead includes Redis and the tested gateway path on the local fake-backend workload.
 
@@ -226,7 +230,7 @@ data: [DONE]
 | [python](python) | Fake backends, workload clients and analysis |
 | [deploy](deploy) | Local, Kubernetes, Helm and observability configuration |
 | [infra](infra) | Terraform and provider wiring |
-| [experiments](experiments) | Reviewed results and frozen rows |
+| [Experiment index](experiments/README.md) | Reviewed results and frozen rows |
 | [scripts](scripts) | Demos, validation and operators |
 | [.github](.github) | CI workflow |
 
