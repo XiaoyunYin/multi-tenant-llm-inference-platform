@@ -17,3 +17,4 @@
 | [schema](schema/README.md) | Record formats for workload configs, scheduled requests and outcomes. |
 | [examples](examples/README.md) | Synthetic workload configurations, traces and outcomes for smoke tests. |
 | [routing-rerun](routing-rerun/README.md) | Pre-registered six-pair comparison of round robin and prefix affinity on two L4s. |
+| [capacity-and-ceilings](capacity-and-ceilings/README.md) | Single-L4 capacity pass lines and victim-tenant SLO attainment under neighbor ceilings. |

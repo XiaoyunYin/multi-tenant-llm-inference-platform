@@ -16,6 +16,8 @@ outside the assigned cancellation cohort.
 | **The gateway added 2.5–3.0 ms to median stream completion at 1,600 offered req/s on a CPU testbed.** | Three paired direct/gateway blocks with two native gateways, Redis and a fake backend on one Windows CPU testbed | [CPU profiling](experiments/inf036/README.md) |
 | **KEDA with Karpenter met the SLO on 14.31% of offers versus 2.68% on one fixed L4.** The demand node was Ready about 39 s after Pending. The new replica first completed a request about 771 s after Pending. | One EKS run, Qwen2.5-7B-Instruct on pinned vLLM, one fixed L4 plus up to one demand L4, 2,760 scheduled offers per arm. Node and request timings use different clocks. | [Cold-node autoscaling](experiments/cold-node-autoscaling/README.md) |
 
+In one single-L4 run, the highest tested rates that met the 95% SLO line were 1.25 req/s at 16 sequence slots and 1.375 req/s at 24. In the short flood pair, lowering the neighbor ceiling from 8 to 4 raised victim SLO-met offers from 49/60 and 48/60 to 57/60 and 56/60. [Capacity and tenant ceilings](experiments/capacity-and-ceilings/README.md)
+
 ## Architecture
 
 ```mermaid
@@ -196,6 +198,7 @@ Cloud runs end with verified teardown and a separate inventory.
 - The streaming and tuning results each cover one run with their exact model, runtime and load conditions.
 - The engine comparison describes two runtime pins on one L4. The cold-node result describes one EKS replay, with no cross-zone capacity inference.
 - The routing rerun covers one session, one model, one measured rate and one availability zone.
+- The single-L4 capacity and tenant-ceiling run covers one session and one zone. Capacity used only caps 16 and 24 and seeded synthetic 1,024-token prompts.
 - GPU nodes stayed fixed and billed in the KEDA-only test. The Karpenter replay measured cold scale-out. Its scale-in observer reached its deadline.
 - Cache isolation was shown by a direct probe. Both routing experiments use a single tenant.
 - Cancellation joins measure vLLM frontend abort submission. Per-request scheduler and KV release remain unmeasured.
