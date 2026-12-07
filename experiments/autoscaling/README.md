@@ -3,8 +3,8 @@
 One Qwen2.5-7B-Instruct BF16 and vLLM 0.29.0 session replayed the
 same offer tape for three cycles per arm on two fixed L4 nodes.
 Each cycle scheduled 60 offers at 1 req/s, then 2,700 offers at
-3 req/s over 15 minutes. KEDA scaled from one to two warm-cache
-replicas using the engine-waiting metric.
+3 req/s over 15 minutes. KEDA scaled from one to two replicas using the engine-waiting metric,
+on nodes with the image and weights already staged.
 
 | Arm | SLO completions / scheduled offers | SLO attainment |
 | --- | ---: | ---: |

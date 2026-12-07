@@ -1,0 +1,92 @@
+[
+  {
+    "arm": "control",
+    "trial": 1,
+    "limit": 40,
+    "peak": 40,
+    "excess": 0,
+    "total_excess_duration_ns": 0,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 40,
+    "http_503_count": 0
+  },
+  {
+    "arm": "control",
+    "trial": 2,
+    "limit": 40,
+    "peak": 40,
+    "excess": 0,
+    "total_excess_duration_ns": 0,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 40,
+    "http_503_count": 0
+  },
+  {
+    "arm": "control",
+    "trial": 3,
+    "limit": 40,
+    "peak": 40,
+    "excess": 0,
+    "total_excess_duration_ns": 0,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 40,
+    "http_503_count": 0
+  },
+  {
+    "arm": "empty-restart",
+    "trial": 1,
+    "limit": 40,
+    "peak": 80,
+    "excess": 40,
+    "total_excess_duration_ns": 3115093200,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 0,
+    "http_503_count": 36
+  },
+  {
+    "arm": "empty-restart",
+    "trial": 2,
+    "limit": 40,
+    "peak": 80,
+    "excess": 40,
+    "total_excess_duration_ns": 3117640700,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 0,
+    "http_503_count": 36
+  },
+  {
+    "arm": "empty-restart",
+    "trial": 3,
+    "limit": 40,
+    "peak": 80,
+    "excess": 40,
+    "total_excess_duration_ns": 3116917300,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 0,
+    "http_503_count": 35
+  },
+  {
+    "arm": "retained-aof",
+    "trial": 1,
+    "limit": 40,
+    "peak": 40,
+    "excess": 0,
+    "total_excess_duration_ns": 0,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 40,
+    "http_503_count": 30
+  },
+  {
+    "arm": "retained-aof",
+    "trial": 2,
+    "limit": 40,
+    "peak": 40,
+    "excess": 0,
+    "total_excess_duration_ns": 0,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 40,
+    "http_503_count": 25
+  },
+  {
+    "arm": "retained-aof",
+    "trial": 3,
+    "limit": 40,
+    "peak": 40,
+    "excess": 0,
+    "total_excess_duration_ns": 0,
+    "old_leases_with_original_deadline_in_first_recovery_probe": 40,
+    "http_503_count": 29
+  }
+]

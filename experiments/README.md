@@ -14,6 +14,7 @@
 | [engine-comparison](engine-comparison/README.md) | vLLM and SGLang serving on one L4, plus a tenant token-budget comparison. |
 | [capacity-cost](capacity-cost/README.md) | Throughput, SLO goodput, overload rejection and estimated unit cost by offered rate. |
 | [operability](operability/README.md) | Hosted rollback, live metrics and traces, and latency-alert replay. |
+| [redis-restart](redis-restart/README.md) | Shared admission after a Redis restart while mock SSE streams stay open. |
 | [schema](schema/README.md) | Record formats for workload configs, scheduled requests and outcomes. |
 | [examples](examples/README.md) | Synthetic workload configurations, traces and outcomes for smoke tests. |
 | [routing-rerun](routing-rerun/README.md) | Pre-registered six-pair comparison of round robin and prefix affinity on two L4s. |

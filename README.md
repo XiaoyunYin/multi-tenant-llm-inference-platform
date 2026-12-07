@@ -1,28 +1,28 @@
 # Multi-Tenant LLM Inference Gateway on AWS EKS
 
-A Go gateway shares tenant limits across replicas and streams model responses from GPUs on AWS EKS.
+A multi-tenant LLM inference gateway in Go. Redis Lua admission enforces per-tenant rate, concurrency and token limits across gateway replicas, and the gateway streams responses from vLLM on NVIDIA L4 GPUs over Server-Sent Events. It runs on AWS EKS with Terraform, Helm, KEDA and Karpenter.
 
 ## Headline results
 
-The latency service-level objective (SLO) requires first content within 1 s and
-validated completion within 15 s of dispatch. Ordinary requests are offers
-outside the assigned cancellation cohort.
+The latency SLO requires first nonempty content within 1 s (reported as time to first token, TTFT) and validated completion within 15 s, both from client dispatch. A request met the SLO when both held. Ordinary requests are those not assigned to the cancellation cohort.
 
 | Result | Conditions | Evidence |
 | --- | --- | --- |
 | **All 1,620 ordinary requests met both latency targets at 3 offered req/s on two L4s.** The run delivered 92.9 output tokens/s/GPU at an estimated $2.41 per million SLO-qualified output tokens on the GPU-node-time basis. | One EKS run, Qwen2.5-7B-Instruct, 600 s plus drain, 10% assigned cancels | [Capacity and cost](experiments/capacity-cost/README.md) |
-| **At 8 offered req/s, the gateway rejected 41% of offers in a median 5.9 ms.** 863 of 4,320 ordinary requests met both latency targets, at an estimated $4.95 per million SLO-qualified output tokens on the GPU-node-time basis. | Same two-L4 EKS run and window. Both vLLM replicas reached their 16-sequence ceiling. | [Capacity and cost](experiments/capacity-cost/README.md) |
-| **On one L4 at concurrency 4, median time per output token was 77.1 ms for BF16, 50.7 ms for FP8 and 39.5 ms for AWQ.** | One Qwen2.5-7B-Instruct run, vLLM, client concurrency 4, sequence cap 64, 24 completions per configuration. With warm-up carryover, peak engine running counts were 4, 29 and 32, respectively. | [Single-L4 results](experiments/single-l4/README.md) |
+| **At 8 offered req/s, the gateway rejected 41% of offers in a median 5.9 ms.** 863 of 4,320 ordinary requests met both latency targets, at an estimated $4.95 per million SLO-qualified output tokens on the GPU-node-time basis. | Same two-L4 EKS run, the separate 8 req/s window (600 s plus drain). Both vLLM replicas reached their 16-sequence ceiling. | [Capacity and cost](experiments/capacity-cost/README.md) |
+| **On one L4 at client concurrency 4, median time per output token was 77.1 ms for BF16, 50.7 ms for FP8 and 39.5 ms for AWQ.** | One Qwen2.5-7B-Instruct run, vLLM, client concurrency 4, sequence cap 64, 24 completions per configuration. With warm-up carryover, peak engine running counts were 4, 29 and 32, respectively. | [Single-L4 results](experiments/single-l4/README.md) |
 | **The gateway added 2.5–3.0 ms to median stream completion at 1,600 offered req/s on a CPU testbed.** | Three paired direct/gateway blocks with two native gateways, Redis and a fake backend on one Windows CPU testbed | [CPU profiling](experiments/inf036/README.md) |
+| **KEDA scaling vLLM from one to two replicas met the SLO on 78.86% of requests, against 2.67% on one fixed replica and 100% on two.** | One EKS session, two fixed L4 nodes, three cycles per configuration, 8,280 scheduled requests each. The second replica first completed a request 194–210 s after burst onset. | [Autoscaling](experiments/autoscaling/README.md) |
+| **Lowering a noisy neighbor's concurrency ceiling from 8 to 4 raised the other tenant's SLO-met requests from 49/60 and 48/60 to 57/60 and 56/60.** | One single-L4 session, two repeats per ceiling, 1,024-token prompts, global bound equal to the engine's 16 slots. | [Capacity and tenant ceilings](experiments/capacity-and-ceilings/README.md) |
 | **KEDA with Karpenter met the SLO on 14.31% of offers versus 2.68% on one fixed L4.** The demand node was Ready about 39 s after Pending. The new replica first completed a request about 771 s after Pending. | One EKS run, Qwen2.5-7B-Instruct on pinned vLLM, one fixed L4 plus up to one demand L4, 2,760 scheduled offers per arm. Node and request timings use different clocks. | [Cold-node autoscaling](experiments/cold-node-autoscaling/README.md) |
 
-In one single-L4 run, the highest tested rates that met the 95% SLO line were 1.25 req/s at 16 sequence slots and 1.375 req/s at 24. In the short flood pair, lowering the neighbor ceiling from 8 to 4 raised victim SLO-met offers from 49/60 and 48/60 to 57/60 and 56/60. [Capacity and tenant ceilings](experiments/capacity-and-ceilings/README.md)
+In one single-L4 run, the highest tested rates that met the 95% SLO line were 1.25 req/s at 16 sequence slots and 1.375 req/s at 24. [Capacity and tenant ceilings](experiments/capacity-and-ceilings/README.md)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Client --> TLS[NGINX TLS ingress]
+    Client --> TLS[NGINX TLS proxy, in-cluster]
     TLS --> G1[Go gateway 1]
     TLS --> G2[Go gateway 2]
     G1 --> Redis[Shared Redis admission]
@@ -36,7 +36,7 @@ flowchart LR
     V -. scrape .-> P[Prometheus]
     G1 -. scrape .-> P
     G2 -. scrape .-> P
-    subgraph Later[Packaging and observability added later]
+    subgraph Later[Packaging and observability]
         Helm[Helm serving chart]
         D[DCGM exporter]
         Grafana[Grafana dashboards]
@@ -140,9 +140,7 @@ In the tenant-A-at-quota arm, B completed 60/120 offers and 6/120 met the SLO.
 
 ### Deployment and pod replacement
 
-One separate EKS run on two fixed L4s exercised a gateway rolling restart and a vLLM pod replacement.
-The short-output engine replacement window completed 7,892/7,894 offers, with two admission-unknown outcomes.
-The endpoint and readiness clocks are retained with the run conditions.
+One separate EKS run on two fixed L4s replaced one of the two gateway pods and one of the two vLLM pods under a one-output-token load. The gateway replacement window completed 5,890 of 5,890 requests. The vLLM replacement window completed 7,892 of 7,894; the other two returned HTTP 502 before any content. The rollout monitor first observed the old vLLM endpoint excluded 0.530 s after deletion; the gateways' own exclusion times were not recorded.
 [Deployment and rollout](experiments/streaming-eks/deployment.md)
 
 ### CPU overhead and pprof
@@ -156,7 +154,7 @@ Only the reported paired load point supports the headline overhead.
 
 ### Routing
 
-A pre-registered rerun compared round robin with rendezvous prefix affinity on two L4 GPUs (vLLM, Qwen2.5-7B-Instruct, 5 req/s, six A/B pairs with balanced order). Affinity had fewer 429 rejections in all six pairs (79–113 vs 115–173 of 2,400 offers) but higher p95 TTFT in all six (+110 to +314 ms). Goodput differences ranged from −3.25 to +1.25 percentage points (mean −0.99, 90% interval −2.42 to +0.44), so the registered result is inconclusive. An earlier two-block pilot that suggested a gain for affinity had order confounding and did not replicate. It stays below as a descriptive pilot.
+A pre-registered rerun compared round robin with rendezvous prefix affinity on two L4 GPUs (vLLM, Qwen2.5-7B-Instruct, 5 req/s, six A/B pairs with balanced order). Affinity had fewer 429 rejections and more completions in all six pairs (79–113 vs 115–173 rejections of 2,400 requests) and higher p95 TTFT in all six (+110 to +314 ms). The registered metric was SLO attainment, the share of scheduled requests that met the SLO (the registration calls it goodput). It differed by −3.25 to +1.25 percentage points (mean −0.99, 90% interval −2.42 to +0.44), so the registered result is inconclusive. An earlier two-block pilot at a higher load, with order confounded, also showed more completions for affinity; it measured throughput only and stays below as a descriptive pilot.
 
 [Paired rerun conditions and results](experiments/routing-rerun/README.md)
 
@@ -186,11 +184,13 @@ both burn-rate rules fired 30 s after incident onset. They stayed silent
 in the healthy and client-cancellation controls.
 [Hosted verification and replay conditions](experiments/operability/README.md)
 
+### Redis restart under live streams
+
+In a CPU fault study with two gateways and mock SSE backends, an empty Redis restart let live backend streams reach 80 against a shared limit of 40 for about 3.1 s in all three trials. With the append-only file retained, the peak stayed at 40. [Redis restart trials and conditions](experiments/redis-restart/README.md)
+
 ## How results are checked
 
-Workloads, populations and pass rules are pre-registered.
-Frozen rows and checksums support independent recounts.
-Code and public claims are independently reviewed.
+The benchmark sessions were pre-registered: the workload, the request population and the pass rules were written down before data collection. The EKS deployment run and the first routing pilot are descriptive. Frozen rows and checksums support independent recounts.
 Cloud runs end with verified teardown and a separate inventory.
 
 ## Limitations
