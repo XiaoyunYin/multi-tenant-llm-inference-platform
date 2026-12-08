@@ -6,7 +6,7 @@ This follow-up checks live-stream coverage in the local deployment.
 
 The entrypoint exited **0** in **234.328 s**, including local builds, cluster
 creation, both events, evidence export and deletion. Images were built locally
-and loaded into kind; no registry push, AWS call, PlanPaid or Apply occurred.
+and loaded into kind; no image push, AWS call or paid plan/apply occurred.
 Pins and exact normalized source/image hashes are in environment.json and
 source-hashes.json. The eight workers start 0.4 s apart and must all be live
 before mutation. Each validated stream has 24 chunks delayed 1250 ms (~30 s),
@@ -44,7 +44,7 @@ streams per event, and independently recounted them with the committed
 configured stream length, rather than a long post-content stall. The first frame
 can be the role frame; it is not a GPU TTFT metric. The cause of the remaining
 few milliseconds is not isolated on this shared Windows/Docker host. Populations
-16 and 24 are too small for PLAN's percentile claims; report empirical medians
+16 and 24 are too small for the project's percentile rule. Report empirical medians
 and ranges only.
 
 The event counts are two and three request waves of eight workers, respectively,
@@ -72,7 +72,7 @@ uv run --project python --locked python scripts/inspect_kind_rollout.py --run ex
 
 If capturing to a file, use subprocess stdout/stderr pipes; Windows PowerShell
 5.1 can turn expected native stderr into a NativeCommandError in the outer
-redirection. analysis.json and this note are included in SHA256SUMS.txt. Public
+redirection. analysis.json and this note are included in SHA256SUMS.txt.
 The measurement supports the local CPU run conditions.
 
 ## Review annotation - 2026-10-03
