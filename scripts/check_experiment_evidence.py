@@ -30,22 +30,22 @@ def strict_json(text: str):
     )
 
 
-def check(root: Path, revision: str = "HEAD") -> dict[str, int]:
+def check(
+    root: Path, revision: str = "HEAD", *, snapshot_checksums: bool = False
+) -> dict[str, int]:
+    scope = () if snapshot_checksums else ("--", "experiments")
     paths = (
-        git_bytes(
-            root, "ls-tree", "-r", "--name-only", "-z", revision, "--", "experiments"
-        )
+        git_bytes(root, "ls-tree", "-r", "--name-only", "-z", revision, *scope)
         .decode("utf-8")
         .split("\0")
     )
-    paths = [path for path in paths if path]
+    paths = sorted(filter(None, paths))
+    committed = set(paths)
     blobs = {}
 
     def blob(path):
-        if path not in paths:
-            raise ValueError(
-                f"checksum target is not committed under experiments: {path}"
-            )
+        if path not in committed:
+            raise ValueError(f"checksum target is not committed: {path}")
         if path not in blobs:
             blobs[path] = git_bytes(root, "show", f"{revision}:{path}")
         return blobs[path]
@@ -57,7 +57,8 @@ def check(root: Path, revision: str = "HEAD") -> dict[str, int]:
         "checksum_entries": 0,
     }
     for path in paths:
-        if path.endswith((".json", ".jsonl")):
+        in_experiments = path.startswith("experiments/")
+        if in_experiments and path.endswith((".json", ".jsonl")):
             data = blob(path)
             if data.startswith(b"\xef\xbb\xbf"):
                 raise ValueError(f"UTF-8 BOM is forbidden: {path}")
@@ -77,7 +78,9 @@ def check(root: Path, revision: str = "HEAD") -> dict[str, int]:
                     counts["json_files"] += 1
             except ValueError as error:
                 raise ValueError(f"invalid strict JSON in {path}: {error}") from error
-        if posixpath.basename(path) == "SHA256SUMS.txt":
+        manifest_name = posixpath.basename(path)
+        legacy = in_experiments and manifest_name == "SHA256SUMS.txt"
+        if legacy or (snapshot_checksums and manifest_name == "SHA256SUMS"):
             text = blob(path).decode("utf-8", errors="strict")
             if text.startswith("\ufeff"):
                 raise ValueError(f"UTF-8 BOM is forbidden: {path}")
@@ -95,12 +98,14 @@ def check(root: Path, revision: str = "HEAD") -> dict[str, int]:
                 base = posixpath.dirname(path)
                 # Original M3 manifest is stored in captures/ but addresses
                 # captures/... from the session root; newer manifests are local.
-                if posixpath.basename(base) == "captures" and relative.startswith(
-                    "captures/"
+                if (
+                    legacy
+                    and posixpath.basename(base) == "captures"
+                    and relative.startswith("captures/")
                 ):
                     base = posixpath.dirname(base)
                 target = posixpath.normpath(posixpath.join(base, relative))
-                if not target.startswith("experiments/") or target in seen:
+                if (legacy and not target.startswith("experiments/")) or target in seen:
                     raise ValueError(
                         f"outside/duplicate checksum target in {path}: {relative}"
                     )
@@ -121,9 +126,16 @@ def main():
         "--root", type=Path, default=Path(__file__).resolve().parents[1]
     )
     parser.add_argument("--revision", default="HEAD")
+    parser.add_argument(
+        "--snapshot-checksums",
+        action="store_true",
+        help="Also verify every SHA256SUMS in the committed public snapshot",
+    )
     args = parser.parse_args()
     try:
-        counts = check(args.root, args.revision)
+        counts = check(
+            args.root, args.revision, snapshot_checksums=args.snapshot_checksums
+        )
     except (ValueError, UnicodeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Evidence check failed: {error}\n")
     print(f"Committed {args.revision} experiment evidence passed: {counts}")

@@ -2,6 +2,8 @@
 
 A multi-tenant LLM inference gateway in Go. Redis Lua admission enforces per-tenant rate, concurrency and token limits across gateway replicas, and the gateway streams responses from vLLM on NVIDIA L4 GPUs over Server-Sent Events. It runs on AWS EKS with Terraform, Helm, KEDA and Karpenter.
 
+Try it: [CPU quickstart](#quickstart), no GPU needed · Verify: [experiment index](experiments/README.md)
+
 ## Headline results
 
 The latency SLO requires first nonempty content within 1 s (reported as time to first token, TTFT) and validated completion within 15 s, both from client dispatch. A request met the SLO when both held. Ordinary requests are those not assigned to the cancellation cohort.
@@ -9,12 +11,12 @@ The latency SLO requires first nonempty content within 1 s (reported as time to 
 | Result | Conditions | Evidence |
 | --- | --- | --- |
 | **All 1,620 ordinary requests met both latency targets at 3 offered req/s on two L4s.** The run delivered 92.9 output tokens/s/GPU at an estimated $2.41 per million SLO-qualified output tokens on the GPU-node-time basis. | One EKS run, Qwen2.5-7B-Instruct, 600 s plus drain, 10% assigned cancels | [Capacity and cost](experiments/capacity-cost/README.md) |
-| **At 8 offered req/s, the gateway rejected 41% of offers in a median 5.9 ms.** 863 of 4,320 ordinary requests met both latency targets, at an estimated $4.95 per million SLO-qualified output tokens on the GPU-node-time basis. | Same two-L4 EKS run, the separate 8 req/s window (600 s plus drain). Both vLLM replicas reached their 16-sequence ceiling. | [Capacity and cost](experiments/capacity-cost/README.md) |
+| **At 8 offered req/s, the gateway rejected 41% of requests in a median 5.9 ms.** 863 of 4,320 ordinary requests met both latency targets, at an estimated $4.95 per million SLO-qualified output tokens on the GPU-node-time basis. | Same two-L4 EKS run, the separate 8 req/s window (600 s plus drain). Both vLLM replicas reached their 16-sequence ceiling. | [Capacity and cost](experiments/capacity-cost/README.md) |
 | **On one L4 at client concurrency 4, median time per output token was 77.1 ms for BF16, 50.7 ms for FP8 and 39.5 ms for AWQ.** | One Qwen2.5-7B-Instruct run, vLLM, client concurrency 4, sequence cap 64, 24 completions per configuration. With warm-up carryover, peak engine running counts were 4, 29 and 32, respectively. | [Single-L4 results](experiments/single-l4/README.md) |
 | **The gateway added 2.5–3.0 ms to median stream completion at 1,600 offered req/s on a CPU testbed.** | Three paired direct/gateway blocks with two native gateways, Redis and a fake backend on one Windows CPU testbed | [CPU profiling](experiments/inf036/README.md) |
 | **KEDA scaling vLLM from one to two replicas met the SLO on 78.86% of requests, against 2.67% on one fixed replica and 100% on two.** | One EKS session, two fixed L4 nodes, three cycles per configuration, 8,280 scheduled requests each. The second replica first completed a request 194–210 s after burst onset. | [Autoscaling](experiments/autoscaling/README.md) |
 | **Lowering a noisy neighbor's concurrency ceiling from 8 to 4 raised the other tenant's SLO-met requests from 49/60 and 48/60 to 57/60 and 56/60.** | One single-L4 session, two repeats per ceiling, 1,024-token prompts, global bound equal to the engine's 16 slots. | [Capacity and tenant ceilings](experiments/capacity-and-ceilings/README.md) |
-| **KEDA with Karpenter met the SLO on 14.31% of offers versus 2.68% on one fixed L4.** The demand node was Ready about 39 s after Pending. The new replica first completed a request about 771 s after Pending. | One EKS run, Qwen2.5-7B-Instruct on pinned vLLM, one fixed L4 plus up to one demand L4, 2,760 scheduled offers per arm. Node and request timings use different clocks. | [Cold-node autoscaling](experiments/cold-node-autoscaling/README.md) |
+| **KEDA with Karpenter met the SLO on 14.31% of requests versus 2.68% on one fixed L4.** The demand node was Ready about 39 s after Pending. The new replica first completed a request about 771 s after Pending. | One EKS run, Qwen2.5-7B-Instruct on pinned vLLM, one fixed L4 plus up to one demand L4, 2,760 scheduled requests per arm. Node and request timings use different clocks. | [Cold-node autoscaling](experiments/cold-node-autoscaling/README.md) |
 
 In one single-L4 run, the highest tested rates that met the 95% SLO line were 1.25 req/s at 16 sequence slots and 1.375 req/s at 24. [Capacity and tenant ceilings](experiments/capacity-and-ceilings/README.md)
 
@@ -113,8 +115,8 @@ shares were 77%, 71% and 30% of 1,319 items for BF16, FP8 and AWQ, respectively.
 ### vLLM and SGLang on one L4
 
 In one direct BF16 run with Qwen2.5-7B-Instruct on one L4, vLLM 0.29.0
-and SGLang v0.5.6.post2 met both latency targets on all 150 offers per start
-at 1.25 offers/s. Median first-token times were 0.402 s for the first
+and SGLang v0.5.6.post2 met both latency targets on all 150 requests per start
+at 1.25 req/s. Median first-token times were 0.402 s for the first
 vLLM start, 0.377 s for SGLang and 0.413 s for the vLLM repeat. Each start
 used the same 1,024-token prompts, 128-token output cap, 16-sequence cap
 and shared KV target. [Engine comparison and saturation caveat](experiments/engine-comparison/README.md#serving-engine-comparison)
@@ -123,7 +125,7 @@ and shared KV target. [Engine comparison and saturation caveat](experiments/engi
 
 In the repeated vLLM BF16 start in that same one-L4 run, tenant A offered
 6,144-token prompts and tenant B offered 1,024-token prompts. With request
-limits alone, B completed 33/60 offers and met the SLO on 0/60. Adding a
+limits alone, B completed 33/60 requests and met the SLO on 0/60. Adding a
 token budget raised those counts to 43/60 and 2/60, while A's durable
 completions fell from 71 to 60. B's admitted-request p95 time to first token
 went from 15.993 s (n = 33) to 11.493 s (n = 43).
@@ -131,11 +133,10 @@ went from 15.993 s (n = 33) to 11.493 s (n = 43).
 
 ### Noisy-neighbor quota
 
-On the same BF16 L4 at a 16-sequence cap, B completed 62/120 offers with A's quota active
-and 8/120 with that quota lifted under the matched flood. In a separate comparison,
+In the single-L4 tuning run (BF16, 16-sequence cap, 20-slot global bound), B completed 62/120 requests with A's quota active (8/120 met the SLO) and 8/120 with that quota lifted under the matched flood. In a separate comparison,
 tenant B’s p95 time to first token over completed streams was 7.45 s under
 the flood with the quota active (n = 62) and 0.44 s with no neighbor (n = 96).
-In the tenant-A-at-quota arm, B completed 60/120 offers and 6/120 met the SLO.
+In the tenant-A-at-quota arm, B completed 60/120 requests and 6/120 met the SLO.
 [Arms and terminal counts](experiments/single-l4/README.md#victim-tenant-under-contention)
 
 ### Deployment and pod replacement
@@ -165,7 +166,7 @@ A pre-registered rerun compared round robin with rendezvous prefix affinity on t
 ### KEDA autoscaling
 
 KEDA scaled vLLM 0.29.0 with Qwen2.5-7B-Instruct from one to two replicas
-on two fixed L4 nodes. In one session with three cycles per arm, 2.67% of 8,280 scheduled offers met
+on two fixed L4 nodes. In one session with three cycles per arm, 2.67% of 8,280 scheduled requests met
 the SLO with fixed-1, 78.86% with KEDA and 100% with fixed-2. The 1-minute
 baseline is included. The second replica first completed a request 194–210 s
 after burst onset. GPU node count stayed fixed.
@@ -195,6 +196,7 @@ Cloud runs end with verified teardown and a separate inventory.
 
 ## Limitations
 
+- The Karpenter NodePool, EC2NodeClass and their Terraform are not in this snapshot; the [cold-node page](experiments/cold-node-autoscaling/README.md) has the measured result.
 - The streaming and tuning results each cover one run with their exact model, runtime and load conditions.
 - The engine comparison describes two runtime pins on one L4. The cold-node result describes one EKS replay, with no cross-zone capacity inference.
 - The routing rerun covers one session, one model, one measured rate and one availability zone.
@@ -233,6 +235,7 @@ data: [DONE]
 | [python](python) | Fake backends, workload clients and analysis |
 | [deploy](deploy) | Local, Kubernetes, Helm and observability configuration |
 | [infra](infra) | Terraform and provider wiring |
+| [security](security) | Secret-scanning configuration |
 | [Experiment index](experiments/README.md) | Reviewed results and frozen rows |
 | [scripts](scripts) | Demos, validation and operators |
 | [.github](.github) | CI workflow |

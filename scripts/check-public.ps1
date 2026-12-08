@@ -24,7 +24,7 @@ try {
         Invoke-PublicCheck "Go race" { go test -race ./... }
         Invoke-PublicCheck "Python format" { uv run --project python --locked ruff format --check python }
         Invoke-PublicCheck "Python lint" { uv run --project python --locked ruff check python }
-        Invoke-PublicCheck "Committed evidence" { uv run --project python --locked python scripts/check_experiment_evidence.py }
+        Invoke-PublicCheck "Exported SHA256SUMS and committed evidence" { uv run --project python --locked python scripts/check_experiment_evidence.py --snapshot-checksums }
         Invoke-PublicCheck "Scanner wrapper tests (not a release scan)" { uv run --project python --locked python -m unittest discover -s scripts/tests -p test_secret_scan.py -v }
         $checks = @{ exit_code = 0; elapsed_s = $checksClock.Elapsed.TotalSeconds }
         $checks | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $root '.cache/public-checks.json')

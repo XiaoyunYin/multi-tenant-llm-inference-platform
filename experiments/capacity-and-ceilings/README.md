@@ -4,7 +4,7 @@ One session used one NVIDIA L4 (g6.xlarge, On-Demand) in one us-east-1 zone, Qwe
 
 The gateway's global admission bound equaled the engine's sequence slots, with no configured waiting allowance.
 
-## Stage A · Capacity sweep
+## Capacity sweep
 
 | max-num-seqs | 1 req/s anchor | Highest passing tested rate (req/s) | Lowest failing tested rate (req/s) |
 | ---: | --- | ---: | ---: |
@@ -15,7 +15,7 @@ The sweep tested 1.25, 1.375, 1.5, 1.75 and 2 req/s. A sweep rate passed with at
 
 At cap 24 and 1.5 req/s, the two sweep repeats met the SLO on 170/180 and 162/180 offers. The bracket repeat reached 180/180. The rate failed under the repeat rule. At the saturated cap-16 rates of 1.5, 1.75 and 2 req/s, the SLO counts were identical across starts (153, 155 and 159, respectively). Those counts reflect the gateway admission rule on the seeded offer tape and do not measure variation across engine starts.
 
-## Stage B · Tenant ceilings
+## Tenant ceilings
 
 The victim offered 60 requests per repeat. In the primary short pair the neighbor sent 840 requests at 6 req/s over 140 seconds. Goodput uses a 200-second span that includes drain.
 
@@ -32,6 +32,6 @@ Both victim-alone controls met the SLO on 60/60 offers. The summary reports p95 
 
 ## Scope and reproduction
 
-The measurements cover one session, one GPU, one zone and synthetic seeded offers, with two repeats per Stage B ceiling. The capacity sweep covers only caps 16 and 24 and 1,024-token prompts.
+The measurements cover one session, one GPU, one zone and synthetic seeded offers, with two repeats per tenant ceiling. The capacity sweep covers only caps 16 and 24 and 1,024-token prompts.
 
 Run the [public analyzer](../../scripts/analyze_capacity_and_ceilings.py) with Python 3 from the repository root to recount the boundaries and per-arm attainment and goodput from [summary.json](summary.json).
